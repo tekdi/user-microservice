@@ -1,8 +1,5 @@
 import { DevRevSyncConfig } from "./devrev-sync.config";
 
-const PROFILE = "don:core:dvrv-in-1:devo/2qphGDPJVV:custom_link_type/5";
-const RECORD = "don:core:dvrv-in-1:devo/2qphGDPJVV:custom_link_type/3";
-
 function config(env: Record<string, string> = {}): DevRevSyncConfig {
   return new DevRevSyncConfig({ get: (key: string) => env[key] } as any);
 }
@@ -24,62 +21,6 @@ describe("DevRevSyncConfig", () => {
     });
   });
 
-  describe("link type IDs", () => {
-    it("accepts custom_link_type IDs", () => {
-      const c = config({
-        DEVREV_LINK_TYPE_PROFILE_ID: PROFILE,
-        DEVREV_LINK_TYPE_RECORD_ID: RECORD,
-      });
-      expect(c.profileLinkTypeId).toBe(PROFILE);
-      expect(c.recordLinkTypeId).toBe(RECORD);
-      expect(c.errors).toEqual([]);
-    });
-
-    it("rejects a schema ID", () => {
-      const c = config({
-        DEVREV_LINK_TYPE_PROFILE_ID:
-          "don:core:dvrv-in-1:devo/2qphGDPJVV:tenant_fragment/503",
-      });
-      expect(c.profileLinkTypeId).toBe("");
-      expect(c.errors).toEqual([
-        expect.stringContaining("DEVREV_LINK_TYPE_PROFILE_ID is not a custom_link_type ID"),
-      ]);
-    });
-
-    it("rejects a value with the key pasted in front", () => {
-      const c = config({
-        DEVREV_LINK_TYPE_RECORD_ID: `DEVREV_LINK_TYPE_RECORD_ID=${RECORD}`,
-      });
-      expect(c.recordLinkTypeId).toBe("");
-      expect(c.errors).toHaveLength(1);
-    });
-
-    it("rejects the deprecated custom_link_type/4", () => {
-      const c = config({
-        DEVREV_LINK_TYPE_RECORD_ID:
-          "don:core:dvrv-in-1:devo/2qphGDPJVV:custom_link_type/4",
-      });
-      expect(c.recordLinkTypeId).toBe("");
-      expect(c.errors).toEqual([expect.stringContaining("deprecated")]);
-    });
-
-    it("rejects the same ID for both link types", () => {
-      const c = config({
-        DEVREV_LINK_TYPE_PROFILE_ID: PROFILE,
-        DEVREV_LINK_TYPE_RECORD_ID: PROFILE,
-      });
-      expect(c.profileLinkTypeId).toBe("");
-      expect(c.recordLinkTypeId).toBe("");
-      expect(c.errors).toEqual([expect.stringContaining("are the same")]);
-    });
-
-    it("leaves unset IDs empty without an error", () => {
-      const c = config();
-      expect(c.profileLinkTypeId).toBe("");
-      expect(c.errors).toEqual([]);
-    });
-  });
-
   describe("switches", () => {
     it("is off by default", () => {
       expect(config().enabled).toBe(false);
@@ -91,6 +32,47 @@ describe("DevRevSyncConfig", () => {
         config({ DEVREV_SYNC_ENABLED: "true", DEVREV_SYNC_DRY_RUN: "true" })
           .canRun
       ).toBe(true);
+    });
+
+    it("syncs every record type and creates missing parents by default", () => {
+      const c = config();
+      expect(c).toMatchObject({
+        syncRevUsers: true,
+        syncAspireCohort: true,
+        syncAlpEnrollment: true,
+        syncElpPathway: true,
+        createParents: true,
+      });
+    });
+
+    it("reads each switch", () => {
+      const c = config({
+        DEVREV_SYNC_ASPIRE_COHORT: "false",
+        DEVREV_SYNC_CREATE_PARENTS: "false",
+      });
+      expect(c.syncAspireCohort).toBe(false);
+      expect(c.createParents).toBe(false);
+    });
+
+    it("has no Rev org, link type or learner_profile settings any more", () => {
+      const c = config({
+        DEVREV_REV_ORG_ID: "don:identity:org/1",
+        DEVREV_LINK_TYPE_PROFILE_ID: "x",
+        DEVREV_LINK_TYPE_RECORD_ID: "y",
+      }) as any;
+      for (const key of [
+        "revOrgId",
+        "canSyncRevUsers",
+        "profileLinkTypeId",
+        "recordLinkTypeId",
+        "syncLearnerProfile",
+      ]) {
+        expect(c[key]).toBeUndefined();
+      }
+    });
+
+    it("defaults to the public API base URL", () => {
+      expect(config().baseUrl).toBe("https://api.devrev.ai");
     });
 
     it("needs a token when live", () => {

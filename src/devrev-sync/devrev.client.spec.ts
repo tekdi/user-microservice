@@ -1,10 +1,13 @@
 import { Logger } from "@nestjs/common";
 import axios from "axios";
 import {
+  DEFAULT_RATE_LIMIT_WAIT_MS,
   DevRevApiError,
   DevRevClient,
+  customFieldsOf,
   firstArray,
   idOf,
+  recordOf,
 } from "./devrev.client";
 import { DevRevSyncConfig } from "./devrev-sync.config";
 
@@ -76,15 +79,24 @@ describe("DevRevClient", () => {
     );
   });
 
-  it("waits for Retry-After on a 429, then succeeds", async () => {
-    post
-      .mockRejectedValueOnce(httpError(429, {}, { "retry-after": "3" }))
-      .mockResolvedValueOnce({ status: 200, data: { ok: true }, headers: {} });
+  it("hands a 429 straight to the queue with Retry-After, without waiting in place", async () => {
+    post.mockRejectedValue(httpError(429, {}, { "retry-after": "3" }));
 
-    await expect(client.post("rev-users.list", {})).resolves.toEqual({
-      ok: true,
-    });
-    expect(sleeps).toEqual([3000]);
+    const error = await client.post("rev-users.list", {}).catch((e) => e);
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sleeps).toEqual([]);
+    expect(error.isRateLimited).toBe(true);
+    expect(error.retryable).toBe(true);
+    expect(error.retryAfterMs).toBe(3000);
+  });
+
+  it("waits a default time on a 429 without Retry-After", async () => {
+    post.mockRejectedValue(httpError(429));
+
+    const error = await client.post("rev-users.list", {}).catch((e) => e);
+
+    expect(error.retryAfterMs).toBe(DEFAULT_RATE_LIMIT_WAIT_MS);
   });
 
   it("gives up on repeated 5xx with a retryable error", async () => {
@@ -106,10 +118,11 @@ describe("DevRevClient", () => {
       Object.assign(new Error("socket hang up"), { code: "ECONNRESET" })
     );
 
-    const error = await client.post("links.create", {}).catch((e) => e);
+    const error = await client.post("rev-users.get", {}).catch((e) => e);
 
     expect(error.retryable).toBe(true);
     expect(error.status).toBeNull();
+    expect(error.message).toBe("rev-users.get network error: ECONNRESET");
   });
 
   it("does not retry a schema error", async () => {
@@ -127,19 +140,53 @@ describe("DevRevClient", () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(error.retryable).toBe(false);
     expect(error.isConflict).toBe(false);
+    expect(error.schemaError).toBe("field_not_in_schema");
   });
 
   it.each([
-    ["unexpected_id_type", "unexpected_id_type: custom_link_type"],
-    ["invalid enum", "invalid enum value 'Waitlisted' for field tnt__lifecycle_stage"],
-    ["no tenant fragment", "No tenant fragment found for leaf type elp_pathway"],
-  ])("does not retry %s", async (_name, message) => {
-    post.mockRejectedValue(httpError(400, { message }));
+    ["unexpected_id_type", 400, "unexpected_id_type: rev_user"],
+    ["invalid_enum_value", 400, "invalid enum value 'Waitlisted' for field tnt__lifecycle_stage"],
+    ["tenant_fragment_not_found", 404, "No tenant fragment found for leaf type elp_pathway"],
+    ["field_not_in_schema", 500, "field 'tnt__x' not in referenced custom schema"],
+  ])("fails fast on %s by error type, whatever the status", async (type, status, message) => {
+    post.mockRejectedValue(httpError(status, { message }));
 
-    const error = await client.post("links.create", {}).catch((e) => e);
+    const error = await client
+      .post("custom-objects.update", {})
+      .catch((e) => e);
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(error.retryable).toBe(false);
+    expect(error.schemaError).toBe(type);
+    // A missing tenant fragment is not a deleted record.
+    expect(error.isNotFound).toBe(false);
+  });
+
+  it("keeps only the error type and field name, never DevRev's message text", async () => {
+    post.mockRejectedValue(
+      httpError(400, {
+        type: "bad_request",
+        message: "invalid enum value 'Amina Yusuf' for field tnt__lifecycle_stage",
+      })
+    );
+
+    const error = await client
+      .post("custom-objects.update", {})
+      .catch((e) => e);
+
+    expect(error.message).toBe(
+      "custom-objects.update 400: invalid_enum_value (field tnt__lifecycle_stage)"
+    );
+    expect(logged.join("\n")).not.toContain("Amina");
+  });
+
+  it("recognises a plain 404 as a missing record", async () => {
+    post.mockRejectedValue(httpError(404, { type: "not_found", message: "x" }));
+
+    const error = await client.post("rev-users.get", {}).catch((e) => e);
+
+    expect(error.isNotFound).toBe(true);
+    expect(error.message).toBe("rev-users.get 404: not_found");
   });
 
   it("does not treat a 400 that mentions unique_key as a conflict", async () => {
@@ -186,18 +233,18 @@ describe("DevRevClient", () => {
     });
 
     await client.post("custom-objects.create", {
-      leaf_type: "learner_profile",
-      unique_key: "LRNR:u1",
-      custom_fields: { tnt__email: "amina@example.com" },
+      leaf_type: "alp_enrollment",
+      unique_key: "ALPE:u1:c1",
+      custom_fields: { tnt__aspire_user_id: "u1", tnt__full_name: "Amina" },
     });
 
     expect(logged).toEqual([
-      "POST /custom-objects.create calling leaf_type=learner_profile unique_key=LRNR:u1",
+      "POST /custom-objects.create calling leaf_type=alp_enrollment unique_key=ALPE:u1:c1",
       expect.stringMatching(
         /^POST \/custom-objects\.create -> 201 in \d+ms id=don:co\/1 \(request req-1\)$/
       ),
     ]);
-    expect(logged.join("\n")).not.toContain("amina@example.com");
+    expect(logged.join("\n")).not.toContain("Amina");
   });
 
   it("logs how many records a list call found", async () => {
@@ -223,7 +270,7 @@ describe("DevRevClient", () => {
 
     expect(error).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^POST \/custom-objects\.update failed in \d+ms: .*invalid enum id=don:co\/1$/
+        /^POST \/custom-objects\.update failed in \d+ms: custom-objects\.update 400: invalid_enum_value id=don:co\/1$/
       )
     );
   });
@@ -235,10 +282,12 @@ describe("DevRevClient", () => {
 
     const created = await dryRun.post("custom-objects.create", { title: "t" });
     const listed = await dryRun.post("rev-users.list", {});
+    const got = await dryRun.post("rev-users.get", { id: "x" });
 
     expect(post).not.toHaveBeenCalled();
-    expect(idOf(created)).toMatch(/^don:dry-run:/);
+    expect(idOf(created)).toMatch(/^don:dry-run:custom-objects:/);
     expect(firstArray(listed)).toEqual([]);
+    expect(customFieldsOf(got)).toEqual({});
   });
 
   it("masks personal data in the dry-run log", async () => {
@@ -246,22 +295,42 @@ describe("DevRevClient", () => {
       config({ DEVREV_SYNC_DRY_RUN: "true", DEVREV_TOKEN: "" })
     );
 
-    await dryRun.post("custom-objects.create", {
-      title: "Amina Yusuf · ALP-2026-C2",
-      unique_key: "LRNR:u1",
+    await dryRun.post("rev-users.create", {
+      display_name: "u1",
+      external_ref: "u1",
       custom_fields: {
+        tnt__aspire_user_id: "u1",
         tnt__full_name: "Amina Yusuf",
-        tnt__email: "amina@example.com",
         tnt__date_of_birth: "2001-02-03",
         tnt__gender: "female",
         tnt__current_country: "Kenya",
+        tnt__application_country: "Nigeria",
+        tnt__university: "University of Lagos",
+        tnt__study_major: "Economics",
+        tnt__education_level: "Undergraduate",
+        tnt__first_generation: true,
+        tnt__limited_income: false,
+        tnt__registration_date: "2026-01-02",
       },
     });
 
     const line = logged.find((l) => l.startsWith("[dry-run]"));
-    expect(line).toContain("LRNR:u1");
-    expect(line).toContain("Kenya");
-    for (const value of ["Amina", "amina@example.com", "2001-02-03", "female"]) {
+    // display_name is the userId, not a name, so it stays readable.
+    expect(line).toContain('"display_name":"u1"');
+    expect(line).toContain('"tnt__aspire_user_id":"u1"');
+    expect(line).toContain("2026-01-02");
+    for (const value of [
+      "Amina",
+      "2001-02-03",
+      "female",
+      "Kenya",
+      "Nigeria",
+      "Lagos",
+      "Economics",
+      "Undergraduate",
+      "true",
+      "false",
+    ]) {
       expect(line).not.toContain(value);
     }
   });
@@ -272,6 +341,16 @@ describe("DevRevClient", () => {
       expect(idOf({ custom_object: { id: "b" } })).toBe("b");
       expect(idOf({ rev_user: { id: "c", display_name: "x" } })).toBe("c");
       expect(idOf(null)).toBeUndefined();
+    });
+
+    it("finds the record and its custom fields in a get response", () => {
+      const revUser = { rev_user: { id: "r", custom_fields: { tnt__a: 1 } } };
+      expect(recordOf(revUser).id).toBe("r");
+      expect(customFieldsOf(revUser)).toEqual({ tnt__a: 1 });
+      expect(
+        customFieldsOf({ custom_object: { id: "c", custom_fields: { tnt__b: 2 } } })
+      ).toEqual({ tnt__b: 2 });
+      expect(customFieldsOf({ rev_user: { id: "r" } })).toEqual({});
     });
 
     it("finds the array in a list response", () => {

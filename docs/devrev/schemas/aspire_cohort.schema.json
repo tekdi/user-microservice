@@ -1,0 +1,151 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One Aspire programme cohort. One record = one cohort: an ALP intake (e.g. ALP-2026-C2; 5 per year) or an ELP cohort. WHAT IT ANSWERS: Which cohorts exist; their programme, year, intake number and status; when applications open and close; when the programme runs. WHERE IT COMES FROM: User Service Cohort table, synced when a cohort is created or changed. HOW IT IS IDENTIFIED AND LINKED: cohort_id (Aspire cohortId, a UUID) is the stable key; unique_key COHT:{cohortId}. Referenced by the aspire_cohort field on ALP Enrollment (one per learner who applied), ALP Assignment and masterclass Event Attendance records. HOW TO REPORT ON IT: Group intakes by program + year + cohort_number, or by cohort_name. Use start_date and end_date for programme timing, application_start_date and application_end_date for recruitment windows. WHAT NOT TO DO: Don't count learners or outcomes here; use ALP Enrollment. Don't join on cohort_name, which can be renamed; use cohort_id.",
+  "leaf_type": "aspire_cohort",
+  "leaf_type_display_name": "Aspire Cohort",
+  "is_custom_leaf_type": true,
+  "id_prefix": "COHT",
+  "fields": [
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "description": "Lookup key for sync. Always equal to cohort_id (the Aspire cohortId UUID).",
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "cohort_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "description": "Aspire cohortId (UUID) from the User Service. Stable: does not change if the cohort is renamed. Use this to join to other records.",
+      "ui": {
+        "display_name": "Cohort ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "cohort_name",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "description": "Display name of the cohort, e.g. ALP-2026-C2. Can be renamed in Aspire, so use cohort_id for joins and cohort_name for display and grouping.",
+      "ui": {
+        "display_name": "Cohort Name",
+        "group_name": "Cohort"
+      }
+    },
+    {
+      "name": "program",
+      "field_type": "enum",
+      "is_filterable": true,
+      "allowed_values": [
+        "ALP",
+        "ELP",
+        "Other"
+      ],
+      "description": "Programme the cohort belongs to. ALP = Aspire Leaders Program (5 cohorts per year). ELP = post-graduation programme. Other = cohort type not recognised by the sync.",
+      "ui": {
+        "display_name": "Program",
+        "group_name": "Cohort"
+      }
+    },
+    {
+      "name": "year",
+      "field_type": "int",
+      "is_filterable": true,
+      "description": "Calendar year of the intake, e.g. 2026.",
+      "ui": {
+        "display_name": "Year",
+        "group_name": "Cohort"
+      }
+    },
+    {
+      "name": "cohort_number",
+      "field_type": "int",
+      "is_filterable": true,
+      "description": "Intake number within the year, 1 to 5 for ALP (C1 to C5). Empty when the cohort name doesn't follow the {program}-{year}-C{n} pattern.",
+      "ui": {
+        "display_name": "Cohort Number",
+        "group_name": "Cohort"
+      }
+    },
+    {
+      "name": "status",
+      "field_type": "enum",
+      "is_filterable": true,
+      "allowed_values": [
+        "Draft",
+        "Upcoming",
+        "Open for Applications",
+        "Active",
+        "Completed",
+        "Archived"
+      ],
+      "description": "Lifecycle state of the cohort. Draft = being set up; Upcoming = scheduled, not yet open; Open for Applications = accepting applicants; Active = programme running; Completed = programme ended; Archived = retired from use.",
+      "ui": {
+        "display_name": "Status",
+        "group_name": "Cohort"
+      }
+    },
+    {
+      "name": "application_start_date",
+      "field_type": "date",
+      "is_filterable": true,
+      "description": "First day applications are accepted.",
+      "ui": {
+        "display_name": "Applications Open",
+        "group_name": "Dates"
+      }
+    },
+    {
+      "name": "application_end_date",
+      "field_type": "date",
+      "is_filterable": true,
+      "description": "Last day applications are accepted.",
+      "ui": {
+        "display_name": "Applications Close",
+        "group_name": "Dates"
+      }
+    },
+    {
+      "name": "start_date",
+      "field_type": "date",
+      "is_filterable": true,
+      "description": "First day of the programme for this cohort. Use for reporting by programme timing.",
+      "ui": {
+        "display_name": "Programme Start",
+        "group_name": "Dates"
+      }
+    },
+    {
+      "name": "end_date",
+      "field_type": "date",
+      "is_filterable": true,
+      "description": "Last day of the programme for this cohort.",
+      "ui": {
+        "display_name": "Programme End",
+        "group_name": "Dates"
+      }
+    },
+    {
+      "name": "source_created_at",
+      "field_type": "timestamp",
+      "description": "When the cohort was created in Aspire (not when it was synced to DevRev).",
+      "ui": {
+        "display_name": "Created in Aspire",
+        "group_name": "Dates"
+      }
+    },
+    {
+      "name": "source_updated_at",
+      "field_type": "timestamp",
+      "description": "When the cohort was last changed in Aspire.",
+      "ui": {
+        "display_name": "Updated in Aspire",
+        "group_name": "Dates"
+      }
+    }
+  ]
+}

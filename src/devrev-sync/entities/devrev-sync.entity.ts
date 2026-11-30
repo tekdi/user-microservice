@@ -21,19 +21,25 @@ export enum DevRevSyncStatus {
   DRY_RUN = "DRY_RUN",
 }
 
-/** Record types this service writes. `rev_user` is DevRev's stock Rev User. */
+/** Record types this service writes. `rev_user` is DevRev's stock Rev User (the learner). */
 export enum DevRevLeafType {
   REV_USER = "rev_user",
-  LEARNER_PROFILE = "learner_profile",
+  ASPIRE_COHORT = "aspire_cohort",
   ALP_ENROLLMENT = "alp_enrollment",
   ELP_PATHWAY = "elp_pathway",
 }
 
 /**
+ * userId for rows that belong to no learner (aspire_cohort). The column is
+ * NOT NULL and the table is managed by hand, so a nil UUID stands in rather
+ * than a schema change.
+ */
+export const NO_USER_ID = "00000000-0000-0000-0000-000000000000";
+
+/**
  * One row per DevRev record this service writes: maps our key to the DevRev
  * ID and holds the sync state. Lets an update go straight to
- * custom-objects.update, records whether the Rev User link exists (links have
- * no unique_key), and skips calls when the payload hasn't changed.
+ * custom-objects.update and skips calls when the payload hasn't changed.
  *
  * synchronize is off in this service, so the table is created by hand:
  *
@@ -68,7 +74,7 @@ export class DevRevSync {
   @Column({ type: "varchar", length: 64 })
   leafType: DevRevLeafType;
 
-  /** Our key, e.g. "{userId}:{cohort}". For a Rev User, the userId. */
+  /** Our key (devrev-keys.ts): userId, cohortId, "{userId}:{cohortId}" or "{userId}:{pathwayKey}". */
   @Column({ type: "varchar", length: 255 })
   externalId: string;
 
@@ -79,6 +85,7 @@ export class DevRevSync {
   @Column({ type: "varchar", length: 255, nullable: true })
   devrevId: string | null;
 
+  /** NO_USER_ID for aspire_cohort rows. */
   @Column({ type: "uuid" })
   userId: string;
 
@@ -89,7 +96,10 @@ export class DevRevSync {
   @Column({ type: "varchar", length: 64, nullable: true })
   payloadHash: string | null;
 
-  /** The Rev User -> record link has been created. */
+  /**
+   * Unused since links were replaced by rev_user reference fields. Kept so
+   * the hand-managed table needs no change.
+   */
   @Column({ type: "boolean", default: false })
   linked: boolean;
 

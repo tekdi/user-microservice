@@ -5,18 +5,6 @@ import {
   normalizeFieldName,
 } from "./learner-payloads";
 
-/** A custom link type ID, e.g. don:core:dvrv-in-1:devo/2qphGDPJVV:custom_link_type/5. */
-const LINK_TYPE_ID = /^don:core:[a-z0-9-]+:devo\/[A-Za-z0-9]+:custom_link_type\/\d+$/;
-
-/**
- * Link types that must never be used. custom_link_type/4 is an accidental
- * second "Aspire learner record" that targets learner_profile; it is being
- * deprecated in DevRev (link types can't be deleted).
- */
-export const DEPRECATED_LINK_TYPE_IDS: ReadonlySet<string> = new Set([
-  "don:core:dvrv-in-1:devo/2qphGDPJVV:custom_link_type/4",
-]);
-
 /**
  * Every DevRev sync setting, read once from the environment.
  *
@@ -28,17 +16,19 @@ export const DEPRECATED_LINK_TYPE_IDS: ReadonlySet<string> = new Set([
 export class DevRevSyncConfig {
   readonly enabled: boolean;
   readonly dryRun: boolean;
-  readonly syncLearnerProfile: boolean;
+  readonly syncRevUsers: boolean;
+  readonly syncAspireCohort: boolean;
   readonly syncAlpEnrollment: boolean;
   readonly syncElpPathway: boolean;
-  readonly syncRevUsers: boolean;
+  /**
+   * A child record whose parent (Rev User, aspire_cohort) isn't in DevRev
+   * yet may create the parent with key fields only. When false, the child
+   * waits and is retried instead.
+   */
+  readonly createParents: boolean;
 
   readonly baseUrl: string;
   readonly token: string;
-  readonly revOrgId: string;
-  /** Empty when unset or invalid: links of that kind are then skipped. */
-  readonly profileLinkTypeId: string;
-  readonly recordLinkTypeId: string;
 
   readonly concurrency: number;
   readonly ratePerSecond: number;
@@ -49,7 +39,7 @@ export class DevRevSyncConfig {
   /** Cohort IDs to sync during a phased rollout. Empty = all cohorts. */
   readonly cohortAllowlist: Set<string>;
   /**
-   * learner_profile field -> normalized Fields.name prefixes. Each cohort's
+   * revu field -> normalized Fields.name prefixes. Each cohort's
    * form has its own copy of a field (and some names carry the help text),
    * so fields are matched by name prefix, not by fieldId.
    */
@@ -76,10 +66,11 @@ export class DevRevSyncConfig {
 
     this.enabled = flag("DEVREV_SYNC_ENABLED", false);
     this.dryRun = flag("DEVREV_SYNC_DRY_RUN", false);
-    this.syncLearnerProfile = flag("DEVREV_SYNC_LEARNER_PROFILE", true);
+    this.syncRevUsers = flag("DEVREV_SYNC_REV_USERS", true);
+    this.syncAspireCohort = flag("DEVREV_SYNC_ASPIRE_COHORT", true);
     this.syncAlpEnrollment = flag("DEVREV_SYNC_ALP_ENROLLMENT", true);
     this.syncElpPathway = flag("DEVREV_SYNC_ELP_PATHWAY", true);
-    this.syncRevUsers = flag("DEVREV_SYNC_REV_USERS", true);
+    this.createParents = flag("DEVREV_SYNC_CREATE_PARENTS", true);
 
     this.baseUrl = get("DEVREV_BASE_URL", "https://api.devrev.ai").replace(
       /\/+$/,
@@ -88,19 +79,6 @@ export class DevRevSyncConfig {
     // DEVREV_API_TOKEN is the name the other services use; DEVREV_TOKEN is
     // still read so existing environments keep working.
     this.token = get("DEVREV_API_TOKEN") || get("DEVREV_TOKEN");
-    this.revOrgId = get("DEVREV_REV_ORG_ID");
-    this.profileLinkTypeId = this.linkTypeId("DEVREV_LINK_TYPE_PROFILE_ID", get);
-    this.recordLinkTypeId = this.linkTypeId("DEVREV_LINK_TYPE_RECORD_ID", get);
-    if (
-      this.profileLinkTypeId &&
-      this.profileLinkTypeId === this.recordLinkTypeId
-    ) {
-      this.errors.push(
-        "DEVREV_LINK_TYPE_PROFILE_ID and DEVREV_LINK_TYPE_RECORD_ID are the same; links will not sync"
-      );
-      this.profileLinkTypeId = "";
-      this.recordLinkTypeId = "";
-    }
 
     this.concurrency = int("DEVREV_SYNC_CONCURRENCY", 2);
     this.ratePerSecond = int("DEVREV_SYNC_RATE_PER_SEC", 5);
@@ -117,11 +95,6 @@ export class DevRevSyncConfig {
     return this.enabled && (this.dryRun || this.token.length > 0);
   }
 
-  /** Rev Users and links need the org and link type IDs from the workspace. */
-  get canSyncRevUsers(): boolean {
-    return this.syncRevUsers && this.revOrgId.length > 0;
-  }
-
   isCohortAllowed(cohortId: string): boolean {
     return (
       this.cohortAllowlist.size === 0 || this.cohortAllowlist.has(cohortId)
@@ -130,32 +103,6 @@ export class DevRevSyncConfig {
 
   /** Problems found while reading the environment; logged once at startup. */
   readonly warnings: string[] = [];
-  /** Settings rejected at startup; logged as errors. The setting is treated as unset. */
-  readonly errors: string[] = [];
-
-  /**
-   * Reads a link type ID and rejects anything that isn't a custom_link_type
-   * DON. A schema ID (tenant_fragment/...) or a pasted "KEY=value" here is
-   * what made links.create fail with unexpected_id_type.
-   */
-  private linkTypeId(key: string, get: (key: string) => string): string {
-    const value = get(key);
-    if (!value) return "";
-    if (!LINK_TYPE_ID.test(value)) {
-      this.errors.push(
-        `${key} is not a custom_link_type ID (expected don:core:...:custom_link_type/<n>); these links will not sync`
-      );
-      return "";
-    }
-    if (DEPRECATED_LINK_TYPE_IDS.has(value)) {
-      this.errors.push(
-        `${key} is a deprecated link type (${value}); these links will not sync`
-      );
-      return "";
-    }
-    return value;
-  }
-
   /**
    * DEVREV_PROFILE_FIELD_MAP, e.g.
    *   {"first_generation": ["iAmFirstGenerationToGoToUniversity"], "study_major": "fieldOfStudy"}
@@ -180,7 +127,7 @@ export class DevRevSyncConfig {
     for (const [target, names] of Object.entries(parsed)) {
       if (!MAPPABLE_PROFILE_FIELDS.has(target)) {
         this.warnings.push(
-          `DEVREV_PROFILE_FIELD_MAP: "${target}" is not a learner_profile field this service fills; ignored`
+          `DEVREV_PROFILE_FIELD_MAP: "${target}" is not a revu field this service fills; ignored`
         );
         continue;
       }

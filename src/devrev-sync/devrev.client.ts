@@ -5,9 +5,27 @@ import { DevRevSyncConfig } from "./devrev-sync.config";
 const IN_CLIENT_RETRIES = 2;
 const MAX_IN_CLIENT_WAIT_MS = 10000;
 
+/** Wait for a 429 without a usable Retry-After header. */
+export const DEFAULT_RATE_LIMIT_WAIT_MS = 30000;
+
+/**
+ * Errors that mean our payload doesn't fit the DevRev schema. Retrying can't
+ * fix them, whatever the HTTP status: the schema or the mapping must change
+ * first. Matched on DevRev's error type and message, since DevRev doesn't
+ * document a type for each (developer.devrev.ai/about/errors).
+ */
+const SCHEMA_ERRORS: ReadonlyArray<[string, RegExp]> = [
+  ["field_not_in_schema", /field_not_in_schema|not in referenced custom schema/i],
+  ["unexpected_id_type", /unexpected_id_type/i],
+  ["tenant_fragment_not_found", /no tenant fragment found/i],
+  ["invalid_enum_value", /\benum\b|allowed values?|not an allowed value|invalid_enum/i],
+];
+
 /**
  * A failed DevRev call, classified so the caller knows what to do next.
- * The message never contains the request body or the token.
+ * The message never contains the request body, the token, or DevRev's own
+ * message text (it can echo field values): only the endpoint, status, error
+ * type and, for schema errors, the field name.
  */
 export class DevRevApiError extends Error {
   constructor(
@@ -19,10 +37,21 @@ export class DevRevApiError extends Error {
     /** From Retry-After on a 429, if DevRev sent one. */
     readonly retryAfterMs: number | null,
     readonly requestId: string | null,
-    readonly body: any
+    readonly body: any,
+    /** One of SCHEMA_ERRORS: never retried, and never treated as "record gone". */
+    readonly schemaError: string | null = null
   ) {
     super(message);
     this.name = "DevRevApiError";
+  }
+
+  get isRateLimited(): boolean {
+    return this.status === 429;
+  }
+
+  /** The record doesn't exist (as opposed to a missing schema). */
+  get isNotFound(): boolean {
+    return this.status === 404 && !this.schemaError;
   }
 
   /**
@@ -45,6 +74,23 @@ export function idOf(response: any): string | undefined {
   return wrapped?.id;
 }
 
+/** The record in a get/create response: rev_user, custom_object, or the first object with an id. */
+export function recordOf(response: any): any {
+  if (!response || typeof response !== "object") return undefined;
+  if (response.rev_user) return response.rev_user;
+  if (response.custom_object) return response.custom_object;
+  if (typeof response.id === "string") return response;
+  return Object.values(response).find(
+    (v: any) => v && typeof v === "object" && !Array.isArray(v) && v.id
+  );
+}
+
+/** custom_fields of a get response (tnt__ keys), or {} when absent. */
+export function customFieldsOf(response: any): Record<string, any> {
+  const fields = recordOf(response)?.custom_fields;
+  return fields && typeof fields === "object" ? fields : {};
+}
+
 /** The first array in a DevRev list response, whatever its key. */
 export function firstArray(response: any): any[] {
   if (!response || typeof response !== "object") return [];
@@ -57,9 +103,6 @@ const LOGGED_REQUEST_FIELDS = [
   "unique_key",
   "id",
   "external_ref",
-  "custom_link_type",
-  "source",
-  "target",
 ];
 
 /**
@@ -67,13 +110,18 @@ const LOGGED_REQUEST_FIELDS = [
  * otherwise shows the whole body so payloads can be reviewed.
  */
 const PERSONAL_KEYS: ReadonlySet<string> = new Set([
-  "display_name",
   "email",
-  "title",
   "tnt__full_name",
   "tnt__email",
-  "tnt__date_of_birth",
   "tnt__gender",
+  "tnt__date_of_birth",
+  "tnt__application_country",
+  "tnt__current_country",
+  "tnt__university",
+  "tnt__study_major",
+  "tnt__education_level",
+  "tnt__first_generation",
+  "tnt__limited_income",
 ]);
 
 /** A copy of a request body with personal values replaced by "<redacted>". */
@@ -111,9 +159,10 @@ export class DevRevClient {
   constructor(private readonly config: DevRevSyncConfig) {}
 
   /**
-   * POST one DevRev endpoint. Retries 429, 5xx and network errors a couple of
+   * POST one DevRev endpoint. Retries 5xx and network errors a couple of
    * times in place; anything still failing is thrown as a DevRevApiError for
-   * the queue's own backoff to handle.
+   * the queue's own backoff to handle. A 429 is thrown at once, so the queue
+   * can wait out Retry-After without using up a job attempt.
    */
   async post<T = any>(endpoint: string, body: Record<string, any>): Promise<T> {
     if (this.config.dryRun) {
@@ -158,7 +207,11 @@ export class DevRevClient {
         return response.data as T;
       } catch (error) {
         lastError = this.classify(endpoint, error as AxiosError);
-        if (!lastError.retryable || attempt > IN_CLIENT_RETRIES) {
+        if (
+          !lastError.retryable ||
+          lastError.isRateLimited ||
+          attempt > IN_CLIENT_RETRIES
+        ) {
           this.logger.error(
             `POST /${endpoint} failed in ${Date.now() - started}ms: ${
               lastError.message
@@ -168,10 +221,7 @@ export class DevRevClient {
           );
           break;
         }
-        const wait = Math.min(
-          lastError.retryAfterMs ?? 1000 * 2 ** attempt,
-          MAX_IN_CLIENT_WAIT_MS
-        );
+        const wait = Math.min(1000 * 2 ** attempt, MAX_IN_CLIENT_WAIT_MS);
         this.logger.warn(
           `POST /${endpoint} -> ${
             lastError.status ?? "network error"
@@ -195,26 +245,40 @@ export class DevRevClient {
     const requestId = this.requestId(response?.headers);
     const retryAfterSeconds = Number(response?.headers?.["retry-after"]);
     const retryAfterMs =
-      status === 429 &&
-      Number.isFinite(retryAfterSeconds) &&
-      retryAfterSeconds > 0
+      status !== 429
+        ? null
+        : Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
         ? retryAfterSeconds * 1000
-        : null;
-    const retryable = status === null || status === 429 || status >= 500;
-    const detail =
-      [body?.type, body?.message, body?.detail]
-        .filter((v) => typeof v === "string" && v)
-        .join(" | ") ||
-      error.code ||
-      error.message;
+        : DEFAULT_RATE_LIMIT_WAIT_MS;
+
+    const text = [body?.type, body?.message, body?.detail]
+      .filter((v) => typeof v === "string" && v)
+      .join(" ");
+    const schemaError =
+      SCHEMA_ERRORS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+    const retryable =
+      !schemaError && (status === null || status === 429 || status >= 500);
+
+    // DevRev's message can quote the values we sent, so only the error type
+    // and the field name are kept.
+    const type =
+      schemaError ??
+      (typeof body?.type === "string" && /^[a-z_]+$/.test(body.type)
+        ? body.type
+        : null) ??
+      (status === null ? error.code || "network_error" : "error");
+    const field = /\b(tnt__[a-z0-9_]+)/i.exec(text)?.[1];
     return new DevRevApiError(
-      `${endpoint} ${status ?? "network error"}: ${detail}`,
+      `${endpoint} ${status ?? "network error"}: ${type}${
+        field ? ` (field ${field})` : ""
+      }`,
       endpoint,
       status,
       retryable,
       retryAfterMs,
       requestId,
-      body
+      body,
+      schemaError
     );
   }
 
@@ -232,6 +296,8 @@ export class DevRevClient {
   /** Fake but well-shaped responses so the whole flow runs in dry-run mode. */
   private dryRunResponse(endpoint: string): any {
     if (endpoint.endsWith(".list")) return { items: [] };
-    return { id: `don:dry-run:${endpoint}:${++this.dryRunCounter}` };
+    const id = `don:dry-run:${endpoint.split(".")[0]}:${++this.dryRunCounter}`;
+    if (endpoint.endsWith(".get")) return { id, custom_fields: {} };
+    return { id };
   }
 }

@@ -50,8 +50,9 @@ const API = {
 };
 
 /**
- * Admin endpoints for the DevRev sync: re-sync or backfill learners and see
- * sync state. Every endpoint answers 409 while sync is off.
+ * Admin endpoints for the DevRev sync: re-sync or backfill learners and
+ * cohorts, and see sync state. All need a JWT; every endpoint answers 409
+ * while sync is off.
  */
 @ApiTags("DevRev Sync")
 @Controller("devrev-sync")
@@ -85,6 +86,11 @@ export class DevRevSyncController {
       );
     }
 
+    if (!body.userId) {
+      // The cohort record first, so enrollments find their parent.
+      await this.records.markCohortForResync(body.cohortId);
+      await this.queue.enqueueCohorts([body.cohortId]);
+    }
     const userIds = body.userId
       ? [body.userId]
       : await this.loader.userIdsInCohort(body.cohortId);
@@ -110,6 +116,7 @@ export class DevRevSyncController {
   async backfill(@Body() body: DevRevBackfillDto, @Res() res: Response) {
     if (!this.queue.isRunning) return this.disabled(res, API.BACKFILL);
     const userIds = await this.loader.userIdsInCohort(body.cohortId);
+    if (!body.dryRun) await this.queue.enqueueCohorts([body.cohortId]);
     const queued = body.dryRun
       ? 0
       : await this.queue.enqueueLearners(userIds);
@@ -176,23 +183,28 @@ export class DevRevSyncController {
   }
 
   /**
-   * Re-queue learners with a FAILED record (see
+   * Re-queue cohorts and learners with a FAILED record (see
    * DevRevRecordService.userIdsToRetry). REJECTED records (schema errors and
-   * other 4xx) are left for a resync after the fix. Meant for the external scheduler, like the
-   * other cron/* endpoints in this service, e.g. every 15 minutes.
+   * other 4xx) are left for a resync after the fix. Meant for the external
+   * scheduler, e.g. every 15 minutes, which must send a JWT.
    */
   @Post("cron/retry-failed")
+  @UseGuards(JwtAuthGuard)
+  @ApiBasicAuth("access-token")
   async retryFailed(@Res() res: Response) {
     if (!this.queue.isRunning) return this.disabled(res, API.RETRY);
+    const cohorts = await this.queue.enqueueCohorts(
+      await this.records.cohortIdsToRetry()
+    );
     const queued = await this.queue.enqueueLearners(
       await this.records.userIdsToRetry()
     );
     return APIResponse.success(
       res,
       API.RETRY,
-      { queued },
+      { queued, cohorts },
       HttpStatus.OK,
-      `Queued ${queued} learner(s) with failed records`
+      `Queued ${queued} learner(s) and ${cohorts} cohort(s) with failed records`
     );
   }
 

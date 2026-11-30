@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { InjectDataSource } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
 import { STUDENT_ROLE_CODE } from "../common/utils/roles.constants";
+import { CohortSource } from "./cohort-payloads";
 import { DevRevSyncConfig } from "./devrev-sync.config";
 import {
   EnrollmentSource,
@@ -34,7 +35,7 @@ export class LearnerSourceLoader {
   async load(userId: string): Promise<LearnerSnapshot | null> {
     const [user] = await this.dataSource.query(
       // dob is a DATE: read as text so pg doesn't turn it into a local-midnight Date
-      `SELECT "userId", "firstName", "middleName", "lastName", "email", "gender",
+      `SELECT "userId", "firstName", "middleName", "lastName", "gender",
               "dob"::text AS "dob", "currentCountry", "createdAt", "temporaryPassword"
          FROM public."Users"
         WHERE "userId" = $1`,
@@ -76,9 +77,8 @@ export class LearnerSourceLoader {
       ),
     ]);
 
-    // Every top-level cohort is an ALP cohort (Q3, decided 2026-10-28):
-    // Cohort.type and programId don't tell ALP from ELP, and ELP lives in
-    // user_pathways, not cohorts. Child cohorts (batches) are not enrollments.
+    // Every top-level cohort is an ALP cohort (D3): ELP is pathways, not
+    // cohorts. Child cohorts (batches) are not enrollments.
     const alpMemberships = (memberships as any[]).filter(
       (m) =>
         m.cohortName && !m.parentId && this.config.isCohortAllowed(m.cohortId)
@@ -103,7 +103,6 @@ export class LearnerSourceLoader {
         firstName: user.firstName,
         middleName: user.middleName,
         lastName: user.lastName,
-        email: user.email,
         gender: user.gender,
         dob: user.dob,
         currentCountry: user.currentCountry,
@@ -117,7 +116,6 @@ export class LearnerSourceLoader {
         cohortName: m.cohortName,
         status: m.status,
         createdAt: m.createdAt,
-        updatedAt: m.updatedAt,
       })),
       pathways: (pathways as any[]).map((p) => ({
         pathwayKey: p.pathwayKey,
@@ -127,6 +125,30 @@ export class LearnerSourceLoader {
         activatedAt: p.activatedAt,
       })),
     };
+  }
+
+  /** null when the cohort no longer exists. */
+  async loadCohort(cohortId: string): Promise<CohortSource | null> {
+    const [row] = await this.dataSource.query(
+      `SELECT "cohortId", "name", "status", "parentId",
+              "cohort_startDate" AS "startDate", "cohort_endDate" AS "endDate",
+              "createdAt", "updatedAt"
+         FROM public."Cohort"
+        WHERE "cohortId" = $1`,
+      [cohortId]
+    );
+    return row
+      ? {
+          cohortId: row.cohortId,
+          name: row.name,
+          status: row.status,
+          parentId: row.parentId || null,
+          startDate: row.startDate,
+          endDate: row.endDate,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        }
+      : null;
   }
 
   /** Learners with a membership in this cohort, for backfill and re-sync. */

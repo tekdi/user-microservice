@@ -1,28 +1,29 @@
 import {
-  applicationStatus,
+  EnrollmentSource,
+  LearnerSource,
+  PathwaySource,
+  SHORTLIST_REPLACES,
   buildAlpEnrollment,
   buildElpPathway,
-  buildLearnerProfile,
-  buildRevUser,
-  enrollmentKeys,
-  EnrollmentSource,
-  isEnrolled,
-  learnerProfileUniqueKey,
-  LearnerSource,
-  lifecycleStage,
+  buildRevUserCreate,
+  buildRevUserProfile,
+  changedFields,
+  enrollmentStatusFields,
+  enrollmentTitle,
   normalizeFieldName,
-  PathwaySource,
-  pathwayKeys,
   pathwayStatus,
+  pathwayTitle,
   payloadHash,
   profileFieldFor,
   toBool,
   toCustomFields,
   toDate,
+  toTimestamp,
 } from "./learner-payloads";
 
 const USER_ID = "6f1c2a3b-0000-4000-8000-000000000001";
 const COHORT_ID = "c0000000-0000-4000-8000-000000000002";
+const REFS = { revUserId: "don:revu/1", cohortId: "don:coht/1" };
 
 function learner(overrides: Partial<LearnerSource> = {}): LearnerSource {
   return {
@@ -30,9 +31,8 @@ function learner(overrides: Partial<LearnerSource> = {}): LearnerSource {
     firstName: "Amina",
     middleName: null,
     lastName: "Okafor",
-    email: "amina@example.com",
     gender: "female",
-    dob: new Date("2001-04-09T00:00:00Z"),
+    dob: "2001-04-09",
     currentCountry: "Kenya",
     createdAt: new Date("2026-01-02T08:30:00Z"),
     temporaryPassword: false,
@@ -48,72 +48,88 @@ function enrollment(
   return {
     cohortId: COHORT_ID,
     cohortName: "ALP-2026-C2",
-    status: "shortlisted",
+    status: "submitted",
     createdAt: new Date("2026-02-10T10:00:00Z"),
-    updatedAt: new Date("2026-03-01T10:00:00Z"),
+    ...overrides,
+  };
+}
+
+function pathway(overrides: Partial<PathwaySource> = {}): PathwaySource {
+  return {
+    pathwayKey: "career_launch",
+    pathwayName: "Career Launch",
+    status: "ACTIVE",
+    isActive: true,
+    activatedAt: new Date("2026-05-01T09:00:00Z"),
     ...overrides,
   };
 }
 
 describe("learner payloads", () => {
-  describe("keys", () => {
-    it("match the agreed DevRev formats", () => {
-      expect(learnerProfileUniqueKey(USER_ID)).toBe(`LRNR:${USER_ID}`);
-      expect(enrollmentKeys(USER_ID, " ALP-2026-C2 ")).toEqual({
-        externalId: `${USER_ID}:ALP-2026-C2`,
-        uniqueKey: `ALPE:${USER_ID}:ALP-2026-C2`,
-      });
-      expect(pathwayKeys(USER_ID, "career_launch")).toEqual({
-        externalId: `${USER_ID}:career_launch`,
-        uniqueKey: `ELPP:${USER_ID}:career_launch`,
+  describe("enrollment status (D5)", () => {
+    it.each([
+      ["applied", "Started", "Application Started", false],
+      ["submitted", "Pending", "Applied", false],
+      ["shortlisted", "Shortlisted", "Shortlisted", true],
+      ["active", "Shortlisted", "Shortlisted", true],
+      ["rejected", "Rejected", "Rejected", false],
+      ["dropout", "Shortlisted", "Withdrawn", false],
+    ])("%s -> %s / %s", (status, application, stage, guarded) => {
+      expect(enrollmentStatusFields(status)).toEqual({
+        application_status: application,
+        lifecycle_stage: stage,
+        guardLifecycle: guarded,
       });
     });
-  });
 
-  describe("status mapping", () => {
-    it.each([
-      ["applied", "Pending", false, "Applied"],
-      ["submitted", "Pending", false, "Applied"],
-      ["shortlisted", "Shortlisted", true, "Shortlisted"],
-      ["active", "Shortlisted", true, "Shortlisted"],
-      ["dropout", "Shortlisted", false, "Withdrawn"],
-      ["rejected", "Rejected", false, "Rejected"],
-      ["inactive", undefined, undefined, undefined],
-      ["archived", undefined, undefined, undefined],
-    ])(
-      "%s -> application_status %s, is_enrolled %s, lifecycle_stage %s",
-      (status, application, enrolled, stage) => {
-        expect(applicationStatus(status)).toBe(application);
-        expect(isEnrolled(status)).toBe(enrolled);
-        expect(lifecycleStage(status)).toBe(stage);
+    it.each(["inactive", "archived", "started", "", "WAITLISTED"])(
+      "leaves out and reports %p",
+      (status) => {
+        const unknown: string[] = [];
+        expect(
+          enrollmentStatusFields(status, (_f, v) => unknown.push(v))
+        ).toEqual({ guardLifecycle: false });
+        expect(unknown).toEqual([status]);
       }
     );
 
-    it("uses only values DevRev allows", () => {
-      const statuses = ["applied", "submitted", "shortlisted", "active", "dropout", "rejected"];
-      const allowedApplication = ["Pending", "Shortlisted", "Rejected"];
-      const allowedStage = [
-        "Applied", "Rejected", "Shortlisted", "Enrolled - Not Started", "In Progress",
-        "Completed", "Passed", "Failed - Final Assessment", "Failed - Masterclass", "Withdrawn",
-      ];
-      for (const status of statuses) {
-        expect(allowedApplication).toContain(applicationStatus(status));
-        expect(allowedStage).toContain(lifecycleStage(status));
-      }
+    it("is case-insensitive", () => {
+      expect(enrollmentStatusFields(" Shortlisted ").application_status).toBe(
+        "Shortlisted"
+      );
     });
 
-    it("is case-insensitive and tolerates empty input", () => {
-      expect(applicationStatus("SHORTLISTED")).toBe("Shortlisted");
-      expect(lifecycleStage(undefined as any)).toBeUndefined();
+    it("lets Shortlisted replace only the pre-shortlist stages", () => {
+      expect(SHORTLIST_REPLACES).toEqual(["Application Started", "Applied"]);
+    });
+  });
+
+  describe("pathway status", () => {
+    it.each([
+      ["ACTIVE", "Active"],
+      ["COMPLETED", "Completed"],
+      ["INACTIVE", "Inactive"],
+      ["WITHDRAWN", "Inactive"],
+      ["active", "Active"],
+      ["PAUSED", undefined],
+    ])("%s -> %s", (status, expected) => {
+      expect(pathwayStatus(status)).toBe(expected);
     });
   });
 
   describe("value helpers", () => {
     it("formats dates as YYYY-MM-DD and drops invalid ones", () => {
-      expect(toDate(new Date("2026-03-16T23:00:00Z"))).toBe("2026-03-16");
+      expect(toDate(new Date("2026-01-02T23:30:00Z"))).toBe("2026-01-02");
       expect(toDate("2001-04-09")).toBe("2001-04-09");
       expect(toDate("not a date")).toBeUndefined();
       expect(toDate(null)).toBeUndefined();
+    });
+
+    it("formats timestamps as ISO 8601", () => {
+      expect(toTimestamp(new Date("2026-01-02T08:30:00Z"))).toBe(
+        "2026-01-02T08:30:00.000Z"
+      );
+      expect(toTimestamp(null)).toBeUndefined();
     });
 
     it("reads yes/no answers as booleans", () => {
@@ -124,56 +140,44 @@ describe("learner payloads", () => {
 
     it("prefixes custom fields and drops empty values", () => {
       expect(
-        toCustomFields({
-          cohort: "ALP-2026-C2",
-          email: "",
-          week: 0,
-          passed: false,
-          missing: undefined,
-          nothing: null,
-        })
-      ).toEqual({
-        tnt__cohort: "ALP-2026-C2",
-        tnt__week: 0,
-        tnt__passed: false,
-      });
+        toCustomFields({ a: "x", b: "", c: null, d: undefined, e: false })
+      ).toEqual({ tnt__a: "x", tnt__e: false });
     });
 
     it("hashes payloads independently of key order", () => {
       expect(payloadHash({ a: 1, b: { c: 2, d: 3 } })).toBe(
         payloadHash({ b: { d: 3, c: 2 }, a: 1 })
       );
-      expect(payloadHash({ a: 1 })).not.toBe(payloadHash({ a: 2 }));
+    });
+
+    it("keeps only the fields whose value changed", () => {
+      expect(
+        changedFields(
+          {
+            tnt__a: "same",
+            tnt__b: "new",
+            tnt__c: "2026-01-02",
+            tnt__d: true,
+            tnt__e: "added",
+          },
+          {
+            tnt__a: "same",
+            tnt__b: "old",
+            tnt__c: "2026-01-02T00:00:00Z",
+            tnt__d: true,
+            tnt__other: "theirs",
+          }
+        )
+      ).toEqual({ tnt__b: "new", tnt__e: "added" });
+      expect(changedFields({ tnt__a: 1 }, null)).toEqual({ tnt__a: 1 });
     });
   });
 
-  describe("buildRevUser", () => {
-    it("sends only standard Rev User fields", () => {
-      expect(buildRevUser(learner(), "don:identity:org/1")).toEqual({
-        display_name: "Amina Okafor",
-        external_ref: USER_ID,
-        rev_org: "don:identity:org/1",
-        email: "amina@example.com",
-      });
-    });
-
-    it("falls back to the user ID and omits a missing email", () => {
-      const body = buildRevUser(
-        learner({ firstName: null, lastName: null, email: null }),
-        "org"
-      );
-      expect(body.display_name).toBe(USER_ID);
-      expect(body).not.toHaveProperty("email");
-    });
-  });
-
-  describe("buildLearnerProfile", () => {
+  describe("buildRevUserProfile", () => {
     it("maps the user columns this service owns", () => {
-      expect(buildLearnerProfile(learner(), "don:identity:revu/9")).toEqual({
+      expect(buildRevUserProfile(learner())).toEqual({
         aspire_user_id: USER_ID,
         full_name: "Amina Okafor",
-        email: "amina@example.com",
-        rev_user_id: "don:identity:revu/9",
         gender: "female",
         date_of_birth: "2001-04-09",
         application_country: "Nigeria",
@@ -183,164 +187,170 @@ describe("learner payloads", () => {
       });
     });
 
-    it("never sends the unowned summary fields", () => {
-      const fields = buildLearnerProfile(learner(), null);
-      for (const name of [
-        "is_alumni",
+    it("never sends email, rev_user_id, activation_date or the summary fields", () => {
+      const fields = buildRevUserProfile(learner());
+      for (const field of [
+        "email",
+        "rev_user_id",
+        "activation_date",
         "latest_alp_cohort",
         "latest_alp_status",
-        "alp_graduation_cohort",
-        "activation_date",
+        "is_alumni",
         "elp_activated",
       ]) {
-        expect(fields).not.toHaveProperty(name);
+        expect(fields).not.toHaveProperty(field);
       }
     });
 
-    it("treats a still-temporary password as not activated", () => {
+    it("treats a still-temporary password as not activated, and an unknown one as unknown", () => {
       expect(
-        buildLearnerProfile(learner({ temporaryPassword: true }), null)
-          .is_activated
+        buildRevUserProfile(learner({ temporaryPassword: true })).is_activated
       ).toBe(false);
+      expect(
+        buildRevUserProfile(learner({ temporaryPassword: null })).is_activated
+      ).toBeUndefined();
     });
 
     it("maps only known custom fields and parses the boolean ones", () => {
-      const fields = buildLearnerProfile(
+      const fields = buildRevUserProfile(
         learner({
           customFields: {
-            university: " University of Nairobi ",
+            university: " University of Lagos ",
             first_generation: "Yes",
-            limited_income: "No",
-            favourite_colour: "green",
+            limited_income: "no",
+            colour: "blue",
           },
-        }),
-        null
+        })
       );
-      expect(fields.university).toBe("University of Nairobi");
-      expect(fields.first_generation).toBe(true);
-      expect(fields.limited_income).toBe(false);
-      expect(fields).not.toHaveProperty("favourite_colour");
+      expect(fields).toMatchObject({
+        university: "University of Lagos",
+        first_generation: true,
+        limited_income: false,
+      });
+      expect(fields).not.toHaveProperty("colour");
     });
 
     it("leaves out and reports a yes/no answer it can't read", () => {
       const unknown: string[] = [];
-      const fields = buildLearnerProfile(
-        learner({ customFields: { limited_income: "Pune", study_major: "" } }),
-        null,
+      const fields = buildRevUserProfile(
+        learner({ customFields: { first_generation: "Prefer not to say" } }),
         (field) => unknown.push(field)
       );
-      expect(fields.limited_income).toBeUndefined();
-      expect(fields.study_major).toBeUndefined();
-      expect(unknown).toEqual(["limited_income"]);
+      expect(toCustomFields(fields)).not.toHaveProperty("tnt__first_generation");
+      expect(unknown).toEqual(["first_generation"]);
+    });
+  });
+
+  describe("buildRevUserCreate", () => {
+    it("uses the userId as display name, with no email or rev_org", () => {
+      expect(buildRevUserCreate(USER_ID, { tnt__aspire_user_id: USER_ID })).toEqual({
+        display_name: USER_ID,
+        external_ref: USER_ID,
+        custom_schema_spec: { tenant_fragment: true },
+        custom_fields: { tnt__aspire_user_id: USER_ID },
+      });
     });
   });
 
   describe("custom field names", () => {
     const map = {
-      first_generation: ["iamfirstgenerationtogotouniversity"],
-      university: ["nameofyourcurrentormostrecentuniversity"],
-      limited_income: ["icomefromalimitedincome", "icomefromalimitedincomebackground"],
+      first_generation: ["iamfirstgeneration", "iamthefirstgeneration"],
+      university: ["nameofyour"],
     };
 
     it("normalizes case and punctuation", () => {
-      expect(normalizeFieldName("iAmFirst-GenerationToGoToUniversity.")).toBe(
-        "iamfirstgenerationtogotouniversity"
+      expect(normalizeFieldName("I am First-Generation…")).toBe(
+        "iamfirstgeneration"
       );
     });
 
     it("matches every cohort's copy of a field by name prefix", () => {
-      expect(profileFieldFor("iAmFirstGenerationToGoToUniversity", map)).toBe(
-        "first_generation"
-      );
       expect(
-        profileFieldFor(
-          "iAmFirstGenerationToGoToUniversityDescriptionFirstGenerationMeans",
-          map
-        )
+        profileFieldFor("iAmTheFirstGenerationToGoToUniversity", map)
       ).toBe("first_generation");
-      expect(
-        profileFieldFor("nameOfYourCurrentOrMostRecentUniversity/college", map)
-      ).toBe("university");
+      expect(profileFieldFor("nameOfYourCurrentUniversity", map)).toBe(
+        "university"
+      );
     });
 
     it("ignores fields that match nothing", () => {
-      expect(profileFieldFor("universityWebsite", map)).toBeUndefined();
-      expect(profileFieldFor("", map)).toBeUndefined();
+      expect(profileFieldFor("favouriteColour", map)).toBeUndefined();
     });
   });
 
   describe("buildAlpEnrollment", () => {
-    it("sends only the fields this service owns", () => {
-      const fields = buildAlpEnrollment(
-        learner(),
-        enrollment(),
-        "don:core:profile/1"
-      );
-      expect(fields).toEqual({
-        learner_profile: "don:core:profile/1",
-        external_id: `${USER_ID}:ALP-2026-C2`,
+    it("sends the parent references and only the fields this service owns", () => {
+      expect(buildAlpEnrollment(learner(), enrollment(), REFS)).toEqual({
+        rev_user: "don:revu/1",
+        aspire_cohort: "don:coht/1",
+        external_id: `${USER_ID}:${COHORT_ID}`,
         aspire_user_id: USER_ID,
-        cohort: "ALP-2026-C2",
         application_date: "2026-02-10",
-        application_status: "Shortlisted",
-        is_enrolled: true,
-        lifecycle_stage: "Shortlisted",
-        withdrawal_date: undefined,
+        application_status: "Pending",
+        lifecycle_stage: "Applied",
       });
     });
 
-    it("sets the withdrawal date only for dropouts", () => {
+    it("keys on the cohort ID, not its name", () => {
+      const fields = buildAlpEnrollment(
+        learner(),
+        enrollment({ cohortName: "Renamed cohort" }),
+        REFS
+      );
+      expect(fields.external_id).toBe(`${USER_ID}:${COHORT_ID}`);
+    });
+
+    it("never sends removed, LMS-owned or unsourced fields", () => {
       const fields = buildAlpEnrollment(
         learner(),
         enrollment({ status: "dropout" }),
-        null
+        REFS
       );
-      expect(fields.withdrawal_date).toBe("2026-03-01");
-      expect(fields.lifecycle_stage).toBe("Withdrawn");
-      expect(fields.is_enrolled).toBe(false);
-    });
-
-    it("never sends LMS-owned or unowned fields", () => {
-      const fields = buildAlpEnrollment(learner(), enrollment(), null);
-      for (const name of [
+      for (const field of [
+        "learner_profile",
+        "cohort",
+        "is_enrolled",
+        "withdrawal_date",
         "is_latest_attempt",
-        "alp_progress",
         "orientation_progress",
+        "alp_progress",
         "completion_date",
         "final_assessment_score",
-        "masterclasses_attended",
+        "quiz_avg_score",
+        "assignments_submitted",
       ]) {
-        expect(fields).not.toHaveProperty(name);
+        expect(fields).not.toHaveProperty(field);
       }
+    });
+
+    it("reports an unmapped status and sends neither status field", () => {
+      const unknown: string[] = [];
+      const fields = toCustomFields(
+        buildAlpEnrollment(
+          learner(),
+          enrollment({ status: "archived" }),
+          REFS,
+          (_f, value) => unknown.push(value)
+        )
+      );
+      expect(fields).not.toHaveProperty("tnt__application_status");
+      expect(fields).not.toHaveProperty("tnt__lifecycle_stage");
+      expect(unknown).toEqual(["archived"]);
+    });
+
+    it("titles the record with the userId, not the learner's name", () => {
+      expect(enrollmentTitle(USER_ID, enrollment())).toBe(
+        `${USER_ID} · ALP-2026-C2`
+      );
     });
   });
 
   describe("buildElpPathway", () => {
-    const pathway = (overrides: Partial<PathwaySource> = {}): PathwaySource => ({
-      pathwayKey: "career_launch",
-      pathwayName: "Career Launch",
-      status: "ACTIVE",
-      isActive: true,
-      activatedAt: new Date("2026-05-01T09:00:00Z"),
-      ...overrides,
-    });
-
-    it.each([
-      ["ACTIVE", "Active"],
-      ["COMPLETED", "Completed"],
-      ["INACTIVE", "Inactive"],
-      ["WITHDRAWN", "Inactive"],
-      ["active", "Active"],
-      ["PAUSED", undefined],
-    ])("status %s -> %s", (status, expected) => {
-      expect(pathwayStatus(status)).toBe(expected);
-    });
-
-    it("sends only the fields this service owns", () => {
+    it("sends rev_user and only the fields this service owns", () => {
       expect(
-        buildElpPathway(learner(), pathway(), "don:core:profile/1")
+        buildElpPathway(learner(), pathway(), { revUserId: "don:revu/1" })
       ).toEqual({
-        learner_profile: "don:core:profile/1",
+        rev_user: "don:revu/1",
         external_id: `${USER_ID}:career_launch`,
         aspire_user_id: USER_ID,
         pathway_code: "career_launch",
@@ -351,17 +361,27 @@ describe("learner payloads", () => {
       });
     });
 
+    it("never sends learner_profile or the LMS fields", () => {
+      const fields = buildElpPathway(learner(), pathway(), {
+        revUserId: "don:revu/1",
+      });
+      for (const field of ["learner_profile", "progress", "last_activity_at"]) {
+        expect(fields).not.toHaveProperty(field);
+      }
+    });
+
     it("is current only while ACTIVE and is_active", () => {
+      const refs = { revUserId: "r" };
       expect(
-        buildElpPathway(learner(), pathway({ isActive: false }), null).is_current
+        buildElpPathway(learner(), pathway({ isActive: false }), refs).is_current
       ).toBe(false);
       expect(
         buildElpPathway(
           learner(),
-          pathway({ status: "COMPLETED", isActive: true }),
-          null
-        ).is_current
-      ).toBe(false);
+          pathway({ status: "WITHDRAWN", isActive: true }),
+          refs
+        )
+      ).toMatchObject({ status: "Inactive", is_current: false });
     });
 
     it("leaves out and reports a status DevRev doesn't have", () => {
@@ -369,11 +389,23 @@ describe("learner payloads", () => {
       const fields = buildElpPathway(
         learner(),
         pathway({ status: "PAUSED" }),
-        null,
-        (field, value) => unknown.push(`${field}=${value}`)
+        { revUserId: "r" },
+        (_field, value) => unknown.push(value)
       );
       expect(fields.status).toBeUndefined();
-      expect(unknown).toEqual(["status=PAUSED"]);
+      expect(unknown).toEqual(["PAUSED"]);
+    });
+
+    it("titles the record with the userId", () => {
+      expect(pathwayTitle(USER_ID, pathway())).toBe(`${USER_ID} · Career Launch`);
+    });
+
+    it("trims the pathway name", () => {
+      const named = pathway({ pathwayName: " QA-Testing " });
+      expect(
+        buildElpPathway(learner(), named, { revUserId: "r" }).pathway_name
+      ).toBe("QA-Testing");
+      expect(pathwayTitle(USER_ID, named)).toBe(`${USER_ID} · QA-Testing`);
     });
   });
 });

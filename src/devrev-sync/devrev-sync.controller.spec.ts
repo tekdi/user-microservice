@@ -1,3 +1,5 @@
+import { GUARDS_METADATA } from "@nestjs/common/constants";
+import { JwtAuthGuard } from "../common/guards/keycloak.guard";
 import { DevRevSyncController } from "./devrev-sync.controller";
 
 const USER_ID = "6f1c2a3b-0000-4000-8000-000000000001";
@@ -21,9 +23,15 @@ describe("DevRevSyncController", () => {
   let queue: {
     isRunning: boolean;
     enqueueLearners: jest.Mock;
+    enqueueCohorts: jest.Mock;
     jobCounts: jest.Mock;
   };
-  let records: { markForResync: jest.Mock; userIdsToRetry: jest.Mock };
+  let records: {
+    markForResync: jest.Mock;
+    markCohortForResync: jest.Mock;
+    userIdsToRetry: jest.Mock;
+    cohortIdsToRetry: jest.Mock;
+  };
   let loader: { userIdsInCohort: jest.Mock };
   let controller: DevRevSyncController;
 
@@ -31,11 +39,14 @@ describe("DevRevSyncController", () => {
     queue = {
       isRunning: true,
       enqueueLearners: jest.fn(async (ids: string[]) => ids.length),
+      enqueueCohorts: jest.fn(async (ids: string[]) => ids.length),
       jobCounts: jest.fn(async () => ({})),
     };
     records = {
       markForResync: jest.fn(async () => 1),
+      markCohortForResync: jest.fn(async () => undefined),
       userIdsToRetry: jest.fn(async () => ["u1", "u2"]),
+      cohortIdsToRetry: jest.fn(async () => ["c1"]),
     };
     loader = { userIdsInCohort: jest.fn(async () => ["u1", "u2", "u3"]) };
     controller = new DevRevSyncController(
@@ -54,15 +65,21 @@ describe("DevRevSyncController", () => {
 
       expect(records.markForResync).toHaveBeenCalledWith([USER_ID]);
       expect(queue.enqueueLearners).toHaveBeenCalledWith([USER_ID]);
+      expect(queue.enqueueCohorts).not.toHaveBeenCalled();
       expect(res.statusCode).toBe(200);
       expect(res.body.result).toEqual({ queued: 1 });
     });
 
-    it("re-sends a whole cohort in full", async () => {
+    it("re-sends a whole cohort in full, its own record first", async () => {
       const res = response();
 
       await controller.resync({ cohortId: COHORT_ID }, res);
 
+      expect(records.markCohortForResync).toHaveBeenCalledWith(COHORT_ID);
+      expect(queue.enqueueCohorts).toHaveBeenCalledWith([COHORT_ID]);
+      expect(queue.enqueueCohorts.mock.invocationCallOrder[0]).toBeLessThan(
+        queue.enqueueLearners.mock.invocationCallOrder[0]
+      );
       expect(loader.userIdsInCohort).toHaveBeenCalledWith(COHORT_ID);
       expect(records.markForResync).toHaveBeenCalledWith(["u1", "u2", "u3"]);
       expect(res.body.result).toEqual({ queued: 3 });
@@ -85,6 +102,7 @@ describe("DevRevSyncController", () => {
       await controller.backfill({ cohortId: COHORT_ID }, res);
 
       expect(records.markForResync).not.toHaveBeenCalled();
+      expect(queue.enqueueCohorts).toHaveBeenCalledWith([COHORT_ID]);
       expect(queue.enqueueLearners).toHaveBeenCalledWith(["u1", "u2", "u3"]);
       expect(res.body.result).toEqual({
         learners: 3,
@@ -99,6 +117,7 @@ describe("DevRevSyncController", () => {
       await controller.backfill({ cohortId: COHORT_ID, dryRun: true }, res);
 
       expect(queue.enqueueLearners).not.toHaveBeenCalled();
+      expect(queue.enqueueCohorts).not.toHaveBeenCalled();
       expect(res.body.result).toEqual({
         learners: 3,
         queued: 0,
@@ -107,15 +126,26 @@ describe("DevRevSyncController", () => {
     });
   });
 
-  it("retry-failed queues only the learners worth retrying", async () => {
+  it("retry-failed queues only the cohorts and learners worth retrying", async () => {
     const res = response();
 
     await controller.retryFailed(res);
 
-    expect(records.userIdsToRetry).toHaveBeenCalled();
+    expect(queue.enqueueCohorts).toHaveBeenCalledWith(["c1"]);
     expect(queue.enqueueLearners).toHaveBeenCalledWith(["u1", "u2"]);
-    expect(res.body.result).toEqual({ queued: 2 });
+    expect(res.body.result).toEqual({ queued: 2, cohorts: 1 });
   });
+
+  it.each(["resync", "backfill", "status", "retryFailed"])(
+    "%s requires a JWT",
+    (handler) => {
+      const guards = Reflect.getMetadata(
+        GUARDS_METADATA,
+        (DevRevSyncController.prototype as any)[handler]
+      );
+      expect(guards).toContain(JwtAuthGuard);
+    }
+  );
 
   it.each([
     ["resync", (c: DevRevSyncController, res: any) => c.resync({ userId: USER_ID }, res)],

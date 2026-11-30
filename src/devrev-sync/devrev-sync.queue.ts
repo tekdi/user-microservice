@@ -7,28 +7,36 @@ import {
 import { ConfigService } from "@nestjs/config";
 import {
   ConnectionOptions,
+  DelayedError,
   Job,
   Queue,
   UnrecoverableError,
   Worker,
 } from "bullmq";
+import { CohortSyncService } from "./cohort-sync.service";
 import { DevRevApiError } from "./devrev.client";
+import { DevRevRecordService } from "./devrev-record.service";
 import { DevRevSyncConfig } from "./devrev-sync.config";
 import { LearnerSyncError, LearnerSyncService } from "./learner-sync.service";
 
 /** Named per service so a Redis shared with the LMS/assessment queues never mixes jobs. */
 export const DEVREV_SYNC_QUEUE = "devrev-sync-user-service";
 export const LEARNER_JOB = "learner";
+export const COHORT_JOB = "cohort";
 
 const BASE_BACKOFF_MS = 5000;
 
-interface LearnerJobData {
-  userId: string;
+interface SyncJobData {
+  /** Set on learner jobs. */
+  userId?: string;
+  /** Set on cohort jobs. */
+  cohortId?: string;
 }
 
 /**
  * The DevRev sync queue for this service: hooks add one "learner" job per
- * change, and the worker syncs that learner's records.
+ * learner change and one "cohort" job per cohort change, and the worker
+ * syncs that learner's or cohort's records.
  *
  * Nothing connects to Redis unless DEVREV_SYNC_ENABLED=true. Adding a job
  * never throws and is never awaited by request handlers, so a sync problem
@@ -37,13 +45,15 @@ interface LearnerJobData {
 @Injectable()
 export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger("DevRevSync");
-  private queue: Queue<LearnerJobData> | null = null;
-  private worker: Worker<LearnerJobData> | null = null;
+  private queue: Queue<SyncJobData> | null = null;
+  private worker: Worker<SyncJobData> | null = null;
 
   constructor(
     private readonly config: DevRevSyncConfig,
     private readonly configService: ConfigService,
-    private readonly learnerSync: LearnerSyncService
+    private readonly learnerSync: LearnerSyncService,
+    private readonly cohortSync: CohortSyncService,
+    private readonly records: DevRevRecordService
   ) {}
 
   onModuleInit(): void {
@@ -54,28 +64,18 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
       return;
     }
     this.config.warnings.forEach((warning) => this.logger.warn(warning));
-    this.config.errors.forEach((error) => this.logger.error(error));
     if (!this.config.canRun) {
       this.logger.error(
         "DevRev sync is enabled but DEVREV_API_TOKEN (or DEVREV_TOKEN) is empty; sync stays off"
       );
       return;
     }
-    if (this.config.syncRevUsers && !this.config.canSyncRevUsers) {
-      this.logger.warn(
-        "DEVREV_REV_ORG_ID is empty; Rev Users and links will not sync"
-      );
-    } else if (
-      this.config.canSyncRevUsers &&
-      (!this.config.profileLinkTypeId || !this.config.recordLinkTypeId)
-    ) {
-      this.logger.warn(
-        "A DevRev link type ID is missing or invalid; those Rev User links are skipped until it is fixed"
-      );
-    }
+    // A cohort created as a parent with key fields only gets a full sync next.
+    this.records.onCohortStubCreated = (cohortId) =>
+      this.enqueueCohort(cohortId, 0);
 
     const connection = this.connection();
-    this.queue = new Queue<LearnerJobData>(DEVREV_SYNC_QUEUE, {
+    this.queue = new Queue<SyncJobData>(DEVREV_SYNC_QUEUE, {
       connection,
       defaultJobOptions: {
         attempts: this.config.maxAttempts,
@@ -84,9 +84,9 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
         removeOnFail: { count: 5000 },
       },
     });
-    this.worker = new Worker<LearnerJobData>(
+    this.worker = new Worker<SyncJobData>(
       DEVREV_SYNC_QUEUE,
-      (job) => this.process(job),
+      (job, token) => this.process(job, token),
       {
         connection,
         concurrency: this.config.concurrency,
@@ -152,6 +152,44 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
       );
   }
 
+  /** Queue a sync of one cohort's aspire_cohort record. Call without await. */
+  enqueueCohort(
+    cohortId: string | null | undefined,
+    delayMs = this.config.debounceMs
+  ): void {
+    if (!this.queue || !cohortId) return;
+    this.queue
+      .add(
+        COHORT_JOB,
+        { cohortId },
+        {
+          delay: delayMs,
+          deduplication: { id: `cohort:${cohortId}`, keepLastIfActive: true },
+        }
+      )
+      .catch((error) =>
+        this.logger.error(`could not queue cohort ${cohortId}: ${error.message}`)
+      );
+  }
+
+  /** Queue many cohorts at once (re-sync, retry). Returns how many were queued. */
+  async enqueueCohorts(cohortIds: string[]): Promise<number> {
+    if (!this.queue) return 0;
+    const unique = [...new Set(cohortIds.filter(Boolean))];
+    if (unique.length > 0) {
+      await this.queue.addBulk(
+        unique.map((cohortId) => ({
+          name: COHORT_JOB,
+          data: { cohortId },
+          opts: {
+            deduplication: { id: `cohort:${cohortId}`, keepLastIfActive: true },
+          },
+        }))
+      );
+    }
+    return unique.length;
+  }
+
   /** Queue many learners at once (backfill, re-sync). Returns how many were queued. */
   async enqueueLearners(userIds: string[]): Promise<number> {
     if (!this.queue) return 0;
@@ -181,14 +219,30 @@ export class DevRevSyncQueue implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  private async process(job: Job<LearnerJobData>) {
+  private async process(job: Job<SyncJobData>, token?: string) {
     try {
-      return await this.learnerSync.syncLearner(job.data.userId);
+      return job.name === COHORT_JOB
+        ? await this.cohortSync.syncCohort(job.data.cohortId as string)
+        : await this.learnerSync.syncLearner(job.data.userId as string);
     } catch (error) {
+      const rateLimitedMs =
+        error instanceof LearnerSyncError
+          ? error.rateLimitedMs
+          : error instanceof DevRevApiError && error.isRateLimited
+          ? error.retryAfterMs
+          : null;
+      if (rateLimitedMs !== null && token) {
+        // Wait out DevRev's rate limit without using up a job attempt.
+        this.logger.warn(
+          `job ${job.id} rate limited by DevRev; resuming in ${rateLimitedMs}ms`
+        );
+        await job.moveToDelayed(Date.now() + rateLimitedMs, token);
+        throw new DelayedError();
+      }
       const retryable =
         error instanceof DevRevApiError || error instanceof LearnerSyncError
           ? error.retryable
-          : true; // database or unexpected errors: worth another try
+          : true; // database, parent-missing or unexpected errors: worth another try
       if (!retryable) throw new UnrecoverableError((error as Error).message);
       throw error;
     }

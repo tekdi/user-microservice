@@ -1,15 +1,18 @@
 import { createHash } from "crypto";
+import { enrollmentKeys, pathwayKeys } from "./devrev-keys";
 
 /**
  * Pure builders from our rows to DevRev field maps. No I/O here, so every
- * mapping rule is unit-tested in learner-payloads.spec.ts.
+ * mapping rule is unit-tested in learner-payloads.spec.ts, and
+ * schema-conformance.spec.ts checks every field against
+ * docs/devrev/schemas/*.schema.json.
  *
- * Field names and enum values follow the DevRev schemas agreed for the Aspire
- * workspace (learner_profile, alp_enrollment). Builders return names without
- * the tnt__ prefix; toCustomFields() adds it.
+ * Builders return names without the tnt__ prefix; toCustomFields() adds it.
+ * They return only fields this service owns; fields owned by the LMS or the
+ * assessment service are never sent, not even empty.
  */
 
-/** learner_profile fields that DEVREV_PROFILE_FIELD_MAP may target. */
+/** revu fields that DEVREV_PROFILE_FIELD_MAP may target (application form answers). */
 export const MAPPABLE_PROFILE_FIELDS: ReadonlySet<string> = new Set([
   "university",
   "study_major",
@@ -27,7 +30,6 @@ export interface LearnerSource {
   firstName: string | null;
   middleName: string | null;
   lastName: string | null;
-  email: string | null;
   gender: string | null;
   dob: Date | string | null;
   currentCountry: string | null;
@@ -35,19 +37,18 @@ export interface LearnerSource {
   temporaryPassword: boolean | null;
   /** Country name resolved from the latest membership's user_cohort_country_id. */
   applicationCountry: string | null;
-  /** learner_profile field name -> raw FieldValues.value (DEVREV_PROFILE_FIELD_MAP). */
+  /** revu field name -> raw FieldValues.value (DEVREV_PROFILE_FIELD_MAP). */
   customFields: Record<string, string | null>;
 }
 
 export interface EnrollmentSource {
-  /** Cohort.cohortId, for the allowlist and DevRevSync.cohortId. */
+  /** Cohort.cohortId: part of the DevRev key (D1). */
   cohortId: string;
-  /** Cohort.name: part of the DevRev key and sent as the cohort field. */
+  /** Cohort.name, for the record title only. */
   cohortName: string;
   /** CohortMembers.status */
   status: string;
   createdAt: Date | string | null;
-  updatedAt: Date | string | null;
 }
 
 export interface PathwaySource {
@@ -65,32 +66,9 @@ export type FieldMap = Record<
   string | number | boolean | string[] | null | undefined
 >;
 
-// ---------- keys ----------
-
-export const learnerProfileUniqueKey = (userId: string) => `LRNR:${userId}`;
-
-/**
- * The one place alp_enrollment keys are built: ALPE:{userId}:{cohort name},
- * the format the seed script and the LMS and assessment services use
- * (decided 2026-10-29, replacing cohortId). A learner in two cohorts with
- * the same name gets one record, and renaming a cohort starts a new record.
- */
-export function enrollmentKeys(
-  userId: string,
-  cohortName: string
-): { externalId: string; uniqueKey: string } {
-  const externalId = `${userId}:${cohortName.trim()}`;
-  return { externalId, uniqueKey: `ALPE:${externalId}` };
-}
-
-/** The one place elp_pathway keys are built: ELPP:{userId}:{pathways.key}. */
-export function pathwayKeys(
-  userId: string,
-  pathwayKey: string
-): { externalId: string; uniqueKey: string } {
-  const externalId = `${userId}:${pathwayKey}`;
-  return { externalId, uniqueKey: `ELPP:${externalId}` };
-}
+/** Reports a source value that has no DevRev equivalent; it is left out. */
+export type OnUnknown = (field: string, value: string) => void;
+const ignore: OnUnknown = () => undefined;
 
 // ---------- enum mapping ----------
 
@@ -112,63 +90,69 @@ export function pathwayStatus(status: string): string | undefined {
   }
 }
 
-/**
- * CohortMembers.status -> alp_enrollment.is_enrolled. Shortlisted means
- * enrolled (decided 2026-10-28); "active" is treated as shortlisted
- * throughout. Unknown for inactive and archived.
- */
-export function isEnrolled(status: string): boolean | undefined {
-  switch ((status ?? "").toLowerCase()) {
-    case "shortlisted":
-    case "active":
-      return true;
-    case "applied":
-    case "submitted":
-    case "rejected":
-    case "dropout":
-      return false;
-    default:
-      return undefined;
-  }
-}
+/** lifecycle_stage values a "Shortlisted" from this service may replace (D5). */
+export const SHORTLIST_REPLACES: readonly string[] = [
+  "Application Started",
+  "Applied",
+];
 
-/** CohortMembers.status -> alp_enrollment.application_status */
-export function applicationStatus(status: string): string | undefined {
-  switch ((status ?? "").toLowerCase()) {
-    case "applied":
-    case "submitted":
-      return "Pending";
-    case "shortlisted":
-    case "active":
-    case "dropout":
-      return "Shortlisted";
-    case "rejected":
-      return "Rejected";
-    default:
-      return undefined; // inactive, archived: no application state to report
-  }
+export interface EnrollmentStatusFields {
+  application_status?: string;
+  lifecycle_stage?: string;
+  /**
+   * lifecycle_stage is Shortlisted, which may only be written on create or
+   * over one of SHORTLIST_REPLACES: the LMS moves the stage on from there.
+   */
+  guardLifecycle: boolean;
 }
 
 /**
- * CohortMembers.status -> lifecycle_stage: the pre-enrollment and exit
- * stages, which this service owns (Q2, decided 2026-10-28). Dropout means
- * Withdrawn. Stages after enrollment (In Progress, Completed, Passed,
- * Failed - ...) need course data and are not sent from here.
+ * CohortMembers.status -> application_status and lifecycle_stage (D5).
+ * "applied" is the started-but-not-submitted state (the referral report
+ * counts it as started). "active" is treated as shortlisted, as decided on
+ * 2026-10-28. inactive, archived and anything else have no DevRev value:
+ * both fields are left out and reported through onUnknown.
  */
-export function lifecycleStage(status: string): string | undefined {
-  switch ((status ?? "").toLowerCase()) {
+export function enrollmentStatusFields(
+  status: string,
+  onUnknown: OnUnknown = ignore
+): EnrollmentStatusFields {
+  switch ((status ?? "").trim().toLowerCase()) {
     case "applied":
+      return {
+        application_status: "Started",
+        lifecycle_stage: "Application Started",
+        guardLifecycle: false,
+      };
     case "submitted":
-      return "Applied";
-    case "rejected":
-      return "Rejected";
+      return {
+        application_status: "Pending",
+        lifecycle_stage: "Applied",
+        guardLifecycle: false,
+      };
     case "shortlisted":
     case "active":
-      return "Shortlisted";
+      return {
+        application_status: "Shortlisted",
+        lifecycle_stage: "Shortlisted",
+        guardLifecycle: true,
+      };
+    case "rejected":
+      return {
+        application_status: "Rejected",
+        lifecycle_stage: "Rejected",
+        guardLifecycle: false,
+      };
     case "dropout":
-      return "Withdrawn";
+      // withdrawal_date is not sent: CohortMembers keeps no status history.
+      return {
+        application_status: "Shortlisted",
+        lifecycle_stage: "Withdrawn",
+        guardLifecycle: false,
+      };
     default:
-      return undefined;
+      onUnknown("status", status ?? "");
+      return { guardLifecycle: false };
   }
 }
 
@@ -189,6 +173,15 @@ export function toDate(
     : date.toISOString().slice(0, 10);
 }
 
+/** ISO 8601 for DevRev timestamp fields; undefined for empty or invalid input. */
+export function toTimestamp(
+  value: Date | string | null | undefined
+): string | undefined {
+  if (!value) return undefined;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 /** Parses yes/no style custom-field answers; undefined when unclear. */
 export function toBool(value: string | null | undefined): boolean | undefined {
   const v = (value ?? "").trim().toLowerCase();
@@ -206,8 +199,8 @@ export function normalizeFieldName(name: string | null | undefined): string {
 }
 
 /**
- * The learner_profile field a custom field feeds, by Fields.name prefix
- * (longest match wins), or undefined.
+ * The revu field a custom field feeds, by Fields.name prefix (longest match
+ * wins), or undefined.
  */
 export function profileFieldFor(
   fieldName: string,
@@ -244,6 +237,35 @@ export function toCustomFields(fields: FieldMap): Record<string, any> {
   return out;
 }
 
+/**
+ * The custom fields in `desired` whose value differs from `current` (what
+ * DevRev holds now). Fields we have no value for are not in `desired`, so
+ * nothing is ever cleared. Dates are compared by day, since DevRev may
+ * return them with a time part.
+ */
+export function changedFields(
+  desired: Record<string, any>,
+  current: Record<string, any> | null | undefined
+): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(desired)) {
+    if (!sameValue(value, current?.[key])) out[key] = value;
+  }
+  return out;
+}
+
+function sameValue(wanted: any, current: any): boolean {
+  if (current === undefined || current === null) return false;
+  if (
+    typeof wanted === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(wanted) &&
+    typeof current === "string"
+  ) {
+    return current.slice(0, 10) === wanted;
+  }
+  return stableStringify(wanted) === stableStringify(current);
+}
+
 /** Stable sha256 of a payload, to skip API calls when nothing changed. */
 export function payloadHash(payload: unknown): string {
   return createHash("sha256").update(stableStringify(payload)).digest("hex");
@@ -262,42 +284,26 @@ function stableStringify(value: unknown): string {
 
 // ---------- builders ----------
 
-/** Stock Rev User: only standard fields (custom fields are rejected there). */
-export function buildRevUser(
-  src: LearnerSource,
-  revOrgId: string
-): Record<string, any> {
-  const body: Record<string, any> = {
-    display_name: fullName(src) || src.userId,
-    external_ref: src.userId,
-    rev_org: revOrgId,
-  };
-  if (src.email) body.email = src.email;
-  return body;
-}
-
 /**
- * The learner_profile fields this service owns (section 7.2 of the technical
- * solution). The summary fields (latest_alp_*, is_alumni, ELP fields) have no
- * owning service yet and are never sent. `onUnknown` hears about answers
- * that can't be mapped; they are left out, never sent as a guess.
+ * The revu (Rev User) profile fields this service owns and has a source for.
+ * activation_date is left out: there is no activation timestamp. The ALP and
+ * ELP summary fields belong to other services. `onUnknown` hears about
+ * answers that can't be mapped; they are left out, never sent as a guess.
  */
-export function buildLearnerProfile(
+export function buildRevUserProfile(
   src: LearnerSource,
-  revUserId: string | null,
-  onUnknown: (field: string) => void = () => undefined
+  onUnknown: OnUnknown = ignore
 ): FieldMap {
   const fields: FieldMap = {
     aspire_user_id: src.userId,
-    full_name: fullName(src),
-    email: src.email ?? undefined,
-    rev_user_id: revUserId ?? undefined,
+    full_name: fullName(src) || undefined,
     gender: src.gender ?? undefined,
     date_of_birth: toDate(src.dob),
     application_country: src.applicationCountry ?? undefined,
     current_country: src.currentCountry ?? undefined,
     registration_date: toDate(src.createdAt),
-    is_activated: src.temporaryPassword === false,
+    is_activated:
+      src.temporaryPassword === null ? undefined : !src.temporaryPassword,
   };
 
   for (const [name, raw] of Object.entries(src.customFields ?? {})) {
@@ -309,52 +315,76 @@ export function buildLearnerProfile(
       continue;
     }
     const value = toBool(text);
-    if (value === undefined) onUnknown(name);
+    if (value === undefined) onUnknown(name, "(not yes/no)");
     fields[name] = value;
   }
   return fields;
 }
 
 /**
- * The alp_enrollment fields this service owns. The LMS sends the progress,
- * completion and assessment fields; is_latest_attempt has no owner yet.
+ * rev-users.create body. display_name is the userId: no name, email or
+ * rev_org is put on the Rev User.
+ */
+export function buildRevUserCreate(
+  userId: string,
+  customFields: Record<string, any>
+): Record<string, any> {
+  return {
+    display_name: userId,
+    external_ref: userId,
+    custom_schema_spec: { tenant_fragment: true },
+    custom_fields: customFields,
+  };
+}
+
+export interface ParentRefs {
+  /** DevRev ID of the learner's Rev User. */
+  revUserId: string;
+  /** DevRev ID of the cohort's aspire_cohort record. */
+  cohortId?: string;
+}
+
+/**
+ * The alp_enrollment fields this service owns. Not sent: is_enrolled (needs
+ * orientation progress, owned by the LMS), withdrawal_date (no record of when
+ * the status changed), and every progress, completion and assessment field.
  */
 export function buildAlpEnrollment(
-  src: LearnerSource,
+  src: Pick<LearnerSource, "userId">,
   enrollment: EnrollmentSource,
-  learnerProfileId: string | null
+  refs: ParentRefs,
+  onUnknown: OnUnknown = ignore
 ): FieldMap {
-  const status = (enrollment.status ?? "").toLowerCase();
+  const { guardLifecycle, ...status } = enrollmentStatusFields(
+    enrollment.status,
+    onUnknown
+  );
   return {
-    learner_profile: learnerProfileId ?? undefined,
-    external_id: enrollmentKeys(src.userId, enrollment.cohortName).externalId,
+    rev_user: refs.revUserId,
+    aspire_cohort: refs.cohortId,
+    external_id: enrollmentKeys(src.userId, enrollment.cohortId).externalId,
     aspire_user_id: src.userId,
-    cohort: enrollment.cohortName,
     application_date: toDate(enrollment.createdAt),
-    application_status: applicationStatus(status),
-    is_enrolled: isEnrolled(status),
-    lifecycle_stage: lifecycleStage(status),
-    // updatedAt is the best date available: CohortMembers keeps no status history.
-    withdrawal_date:
-      status === "dropout" ? toDate(enrollment.updatedAt) : undefined,
+    application_status: status.application_status,
+    lifecycle_stage: status.lifecycle_stage,
   };
 }
 
 /** The elp_pathway fields this service owns; the LMS sends progress and last_activity_at. */
 export function buildElpPathway(
-  src: LearnerSource,
+  src: Pick<LearnerSource, "userId">,
   pathway: PathwaySource,
-  learnerProfileId: string | null,
-  onUnknown: (field: string, value: string) => void = () => undefined
+  refs: Pick<ParentRefs, "revUserId">,
+  onUnknown: OnUnknown = ignore
 ): FieldMap {
   const status = pathwayStatus(pathway.status);
   if (status === undefined && pathway.status) onUnknown("status", pathway.status);
   return {
-    learner_profile: learnerProfileId ?? undefined,
+    rev_user: refs.revUserId,
     external_id: pathwayKeys(src.userId, pathway.pathwayKey).externalId,
     aspire_user_id: src.userId,
     pathway_code: pathway.pathwayKey,
-    pathway_name: pathway.pathwayName,
+    pathway_name: pathway.pathwayName?.trim() || undefined,
     activated_at: toDate(pathway.activatedAt),
     status,
     // Only an ACTIVE row can be current, whatever is_active says.
@@ -364,20 +394,17 @@ export function buildElpPathway(
   };
 }
 
-export function pathwayTitle(
-  src: LearnerSource,
-  pathway: PathwaySource
-): string {
-  return `${fullName(src) || src.userId} · ${pathway.pathwayName}`;
-}
-
-export function profileTitle(src: LearnerSource): string {
-  return `${fullName(src) || "Learner"} · ${src.userId}`;
-}
-
+/** Titles carry the userId, not the learner's name. */
 export function enrollmentTitle(
-  src: LearnerSource,
-  enrollment: EnrollmentSource
+  userId: string,
+  enrollment: Pick<EnrollmentSource, "cohortName">
 ): string {
-  return `${fullName(src) || src.userId} · ${enrollment.cohortName}`;
+  return `${userId} · ${enrollment.cohortName}`;
+}
+
+export function pathwayTitle(
+  userId: string,
+  pathway: Pick<PathwaySource, "pathwayName">
+): string {
+  return `${userId} · ${(pathway.pathwayName ?? "").trim()}`;
 }
