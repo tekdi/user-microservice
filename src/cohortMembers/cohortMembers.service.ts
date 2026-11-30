@@ -433,7 +433,7 @@ ON CM."userId" = U."userId" ${whereCase}`;
 
       results = await this.getCohortMemberUserDetails(
         where,
-        "true",
+        cohortMembersSearchDto.fieldShowHide ?? "true",
         options,
         order,
         tenantId
