@@ -195,7 +195,12 @@ export class BulkImportService {
     totalProcessed: number;
     successCount: number;
     failureCount: number;
-    failures: Array<{ email: string; error: string }>;
+    failures: Array<{
+      email: string;
+      error: string;
+      row?: number;
+      mobile?: string;
+    }>;
     batchId: string;
   }> {
     const batchId = uuidv4();
@@ -204,7 +209,12 @@ export class BulkImportService {
       totalProcessed: 0,
       successCount: 0,
       failureCount: 0,
-      failures: [] as Array<{ email: string; error: string }>,
+      failures: [] as Array<{
+        email: string;
+        error: string;
+        row?: number;
+        mobile?: string;
+      }>,
       batchId: batchId,
     };
 
@@ -305,13 +315,9 @@ export class BulkImportService {
               throw new Error(`Invalid user data at row ${globalIndex + 2}`);
             }
 
-            // Validate required fields
-            if (!user.email || !user.firstName || !user.lastName) {
-              throw new Error(
-                `Missing required fields (email, firstName, lastName) at row ${globalIndex + 2
-                }`
-              );
-            }
+            // Required fields (Task 26) are checked per row in createUserForBulk through
+            // PostgresUserService.prepareUserCreate, the same check as POST /user/v1/create.
+            // Email is optional.
 
             // 1. Create user (do not change userService.createUser signature)
             const userCreateDto = this.mapToUserCreateDto(user);
@@ -376,6 +382,8 @@ export class BulkImportService {
             results.failures.push({
               email: user?.email || 'Unknown',
               error: error.message,
+              row: globalIndex + 2,
+              mobile: user?.mobile ? String(user.mobile) : undefined,
             });
             return { success: false, error: error.message, index: globalIndex };
           }
@@ -414,7 +422,8 @@ export class BulkImportService {
                 result.user,
                 batchId,
                 result.index + 2,
-                result.isNewUser
+                result.isNewUser,
+                [importRoleId]
               );
             } catch (notifError) {
               // Log error but don't fail the import
@@ -878,6 +887,20 @@ export class BulkImportService {
       dto.currentCountry = undefined;
     }
 
+    // Organisation columns (Task 20/26): camelCase or the snake_case template headers
+    const employeeId =
+      trimOrEmpty(userData['employee_id']) ?? trimOrEmpty(userData['employeeId']);
+    const organisationCode =
+      trimOrEmpty(userData['organisation_code']) ??
+      trimOrEmpty(userData['organisationCode']);
+    dto.employeeId = employeeId;
+    dto.organisationCode = organisationCode;
+    // The name comes from the organisation code (Org Management); a typed one is ignored
+    dto.organisationName = undefined;
+    for (const key of ['employee_id', 'organisation_code', 'organisation_name']) {
+      delete (dto as any)[key];
+    }
+
     delete (dto as any)['country of origin'];
     delete (dto as any)['permanent address country'];
     delete (dto as any)['current address country'];
@@ -906,16 +929,10 @@ export class BulkImportService {
     // logged in with username = mobile and this password, so they must be created with exactly that.
     // Roles listed in BULK_IMPORT_RANDOM_PASSWORD_ROLE_IDS (e.g. admins) keep a random password.
     const learnerPassword = (process.env.BULK_IMPORT_LEARNER_PASSWORD || '').trim();
-    const randomPasswordRoleIds = (process.env.BULK_IMPORT_RANDOM_PASSWORD_ROLE_IDS || '')
-      .split(',')
-      .map((id) => id.trim())
-      .filter(Boolean);
     const importRoleIds = (userCreateDto.tenantCohortRoleMapping ?? [])
       .map((m: any) => m?.roleId)
       .filter(Boolean);
-    const useLearnerPassword =
-      learnerPassword !== '' &&
-      !importRoleIds.some((id: string) => randomPasswordRoleIds.includes(id));
+    const useLearnerPassword = this.usesLearnerPassword(importRoleIds);
 
     if (useLearnerPassword) {
       userCreateDto.password = learnerPassword;
@@ -944,6 +961,26 @@ export class BulkImportService {
       !this.isUserOldEnough(userCreateDto.dob, minAge)
     ) {
       throw new Error(`User must be at least ${minAge} years old.`);
+    }
+    // Task 26 + B10: mandatory fields, existing active organisation, state / district /
+    // branch - the same check as POST /user/v1/create. A failing row throws, and the
+    // import records it as that row's failure reason.
+    const tenantIds = (userCreateDto.tenantCohortRoleMapping ?? [])
+      .map((m: any) => m?.tenantId)
+      .filter(Boolean);
+    const existingDbUser = userCreateDto.username
+      ? await this.userRepository.findOne({
+          where: { username: userCreateDto.username.toLowerCase() },
+          select: ['userId'],
+        })
+      : null;
+    const rowIssue = await this.userService.prepareUserCreate(
+      userCreateDto,
+      tenantIds,
+      existingDbUser?.userId
+    );
+    if (rowIssue) {
+      throw new Error(rowIssue.message);
     }
     // Custom field validation
     if (
@@ -1064,6 +1101,28 @@ export class BulkImportService {
           null
         );
 
+        // Location custom fields resolved by prepareUserCreate (state / district / branch)
+        // and any custom fields of the row are saved for the new user.
+        for (const customField of userCreateDto.customFields ?? []) {
+          if (!customField?.fieldId) continue;
+          try {
+            const value = Array.isArray(customField.value)
+              ? customField.value.join(',')
+              : customField.value;
+            await this.fieldsValueRepository.save({
+              fieldId: customField.fieldId,
+              value,
+              itemId: result.userId,
+              createdBy: userCreateDto.createdBy ?? null,
+              updatedBy: userCreateDto.updatedBy ?? null,
+            });
+          } catch (fieldError) {
+            this.logger.error(
+              `[BulkImport] Failed to save custom field ${customField.fieldId} for ${result.userId}: ${fieldError.message}`
+            );
+          }
+        }
+
         // Mark as new user
         (result as any).isUpdated = false;
         return result;
@@ -1109,15 +1168,56 @@ export class BulkImportService {
   }
 
   /**
-   * Send bulk import specific notification for users
+   * True when users with these roles get the shared learner password
+   * (BULK_IMPORT_LEARNER_PASSWORD) and sign in with phone OTP; false for roles in
+   * BULK_IMPORT_RANDOM_PASSWORD_ROLE_IDS (e.g. admins), who get a random password.
+   */
+  private usesLearnerPassword(roleIds: string[]): boolean {
+    const learnerPassword = (process.env.BULK_IMPORT_LEARNER_PASSWORD || '').trim();
+    const randomPasswordRoleIds = (process.env.BULK_IMPORT_RANDOM_PASSWORD_ROLE_IDS || '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    return (
+      learnerPassword !== '' &&
+      !roleIds.some((id: string) => randomPasswordRoleIds.includes(id))
+    );
+  }
+
+  /**
+   * Send bulk import specific notification for users.
+   * Task 30: a new user who signs in with phone OTP (shared learner password) gets the
+   * WELCOME_USER email - no password, no set-password link - the same email as
+   * POST /user/v1/create. Users with a random password (admin roles) still get the
+   * set-password email (onBulkStudentCreated) below.
    */
   private async sendBulkImportNotification(
     request: any,
     user: any,
     batchId: string,
     rowNumber: number,
-    isNewUser: boolean
+    isNewUser: boolean,
+    roleIds: string[] = []
   ): Promise<void> {
+    if (isNewUser && this.usesLearnerPassword(roleIds)) {
+      try {
+        const outcome = await this.userService.sendWelcomeEmail(user);
+        if (outcome === 'NO_EMAIL') {
+          this.logger.log(
+            `[BulkImport] Welcome email skipped for row ${rowNumber} (${user?.userId}): no email`
+          );
+        }
+      } catch (error) {
+        this.logger.error(
+          `[BulkImport] Welcome email failed for row ${rowNumber} (${user?.userId}): ${error.message}`
+        );
+      }
+      return;
+    }
+    if (!isNewUser && this.usesLearnerPassword(roleIds)) {
+      // Existing OTP users have nothing to set up
+      return;
+    }
     try {
       // Get user details with tenant information
       const userData: any = await this.userService.findUserDetails(
@@ -1811,6 +1911,10 @@ export class BulkImportService {
         email: userCreateDto.email,
         currentCountry: userCreateDto.currentCountry,
         state: userCreateDto.state,
+        // Checked in prepareUserCreate (existing, active organisation; name from the code)
+        employeeId: userCreateDto.employeeId,
+        organisationCode: userCreateDto.organisationCode,
+        organisationName: userCreateDto.organisationName,
         dob: userCreateDto.dob ? new Date(userCreateDto.dob) : undefined,
         mobile: userCreateDto.mobile ? Number(userCreateDto.mobile) : undefined,
       };

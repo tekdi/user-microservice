@@ -35,7 +35,9 @@ export default class APIResponse {
     id: string,
     error: string,
     errmsg: string,
-    statusCode: number
+     statusCode: number,
+    // Optional: the request field the error is about (e.g. 'organisationCode'), sent as params.field
+    field?: string
   ) {
     try {
       const params: Params = {
@@ -43,6 +45,7 @@ export default class APIResponse {
         status: 'failed',
         err: error,
         errmsg: errmsg,
+        ...(field ? { field } : {}),
       };
       const resObj = {
         id,

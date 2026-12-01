@@ -589,6 +589,7 @@ export class PostgresRoleService {
         "urp.roleId as roleid",
         "r.title as title",
         "r.code as code",
+        'r.displayName as "displayName"',
         "urp.tenantId as tenantId",
       ])
       .where("urp.userId = :userId", { userId })

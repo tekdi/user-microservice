@@ -104,12 +104,31 @@ export const API_RESPONSES = {
   EMPLOYEE_ID_EXISTS: "EMPLOYEE_ID_EXISTS",
   EMPLOYEE_ID_EXISTS_MESSAGE: (employeeId: string, organisationCode: string) =>
     `Employee ID ${employeeId} already exists in organisation ${organisationCode}.`,
-  ORGANISATION_NAME_REQUIRED:
-    "organisationName is required when organisationCode is new.",
   ORGANISATION_CODE_REQUIRED:
     "organisationCode is required when employeeId is given.",
-    ORGANISATION_NOT_FOUND: (code: string) =>
-    `Organisation code ${code} does not exist. Add it in Org Management first.`,
+  // B10: users take only an existing, active organisation and branch (Org / Branch Management)
+  ORGANISATION_NOT_FOUND: (code: string) =>
+    `organisationCode ${code} does not exist. Add it in Org Management first.`,
+  ORGANISATION_INACTIVE: (code: string) =>
+    `organisationCode ${code} is inactive. Pick an active organisation.`,
+  BRANCH_VALUE_NOT_FOUND: (value: string) =>
+    `branch ${value} does not exist. Add it in Branch Management first.`,
+  BRANCH_INACTIVE: (name: string) =>
+    `branch ${name} is inactive. Pick an active branch.`,
+  BRANCH_NOT_IN_DISTRICT: (name: string) =>
+    `branch ${name} is not in the selected district.`,
+  BRANCH_DISTRICT_REQUIRED: "district is required to pick a branch.",
+  BRANCH_OTHER_NOT_ALLOWED:
+    'branchOther is no longer accepted. Pick a branch from the list ("Other" was removed).',
+  STATE_NOT_FOUND: (state: string) => `state ${state} does not exist.`,
+  DISTRICT_NOT_FOUND: (district: string) =>
+    `district ${district} does not exist in the selected state.`,
+  // Task 30: welcome email
+  WELCOME_EMAIL_SENT: "Welcome email sent successfully.",
+  WELCOME_EMAIL_NO_EMAIL: "User has no email address; welcome email not sent.",
+  WELCOME_EMAIL_FAILED: "Welcome email could not be sent.",
+  WELCOME_EMAIL_APP_URL_MISSING:
+    "WELCOME_EMAIL_APP_URL is not set; welcome email not sent.",
   // Org / Branch Management (src/masters)
   MASTER_TENANT_REQUIRED: "A valid tenantid header is required.",
   MASTER_NOTHING_TO_UPDATE: "Send name, isActive or both.",

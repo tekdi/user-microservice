@@ -65,6 +65,18 @@ import { IUser } from '../../elasticsearch/interfaces/user.interface';
 import { isElasticsearchEnabled } from 'src/common/utils/elasticsearch.util';
 import { ReferralsService } from 'src/referrals/referrals.service';
 import { buildReferLink } from 'src/referrals/utils/referral-slug.util';
+import {
+  findMissingCreateField,
+  firstFieldValue,
+  hasText,
+  invalidField,
+  LOCATION_FIELD_NAMES,
+  missingField,
+  UserFieldIssue,
+} from 'src/user/swadhaar-user-rules';
+
+/** Task 30: notification template key (sql/028_welcome_user_email_template.up.sql) */
+export const WELCOME_EMAIL_KEY = 'WELCOME_USER';
 
 interface UpdateField {
   userId: string; // Required
@@ -1248,7 +1260,7 @@ export class PostgresUserService implements IServicelocator {
 
   /**
    * Optimized: Get tenant/role data with only essential fields
-   * Returns: tenantId, userTenantMappingId, roleId, roleName, roleCode
+   * Returns: tenantId, userTenantMappingId, roleId, roleName, roleCode, displayName
    * Does NOT fetch: tenantName, privileges (for performance optimization)
    *
    * TO ENABLE PRIVILEGES/TENANTNAME IN FUTURE:
@@ -1385,6 +1397,10 @@ export class PostgresUserService implements IServicelocator {
         // Handle both lowercase and camelCase property names from TypeORM
         const roleName = roleData.title || roleData.Title;
         const roleCode = roleData.code || roleData.Code;
+        // Roles.displayName (sql/023): the label the apps show, e.g. "District In-charge"
+        // for code cfl. Falls back to the role name when it is not set.
+        const displayName =
+          roleData.displayName || roleData.displayname || roleName;
 
         // ============================================================================
         // OPTIMIZATION: Privileges commented out - not needed by frontend
@@ -1399,6 +1415,7 @@ export class PostgresUserService implements IServicelocator {
           roleId: roleId,
           roleName: roleName,
           roleCode: roleCode,
+          displayName: displayName,
           // privileges: privileges, // Commented out - not needed by frontend
         });
       }
@@ -1458,7 +1475,6 @@ export class PostgresUserService implements IServicelocator {
         const orgIssue = await this.applyOrganisationFields(
           userDto.userData,
           tenantIds,
-          loggedInUserId,
           user
         );
         if (orgIssue) {
@@ -1467,8 +1483,38 @@ export class PostgresUserService implements IServicelocator {
             apiId,
             orgIssue.error,
             orgIssue.message,
-            orgIssue.status
+            orgIssue.status,
+            orgIssue.field
           );
+        }
+      }
+
+      // B10: a new or changed branch must be active and in the user's district; no new
+      // "Other" branch. Unchanged location values are not re-checked. A changed state
+      // is also written to Users.state.
+      if (userDto?.customFields?.length > 0) {
+        const headerTenantId = request?.headers?.tenantid;
+        const tenantId =
+          headerTenantId && isUUID(headerTenantId)
+            ? headerTenantId
+            : (await this.getUserTenantIds(userDto.userId))[0] ?? null;
+        const location = await this.applyLocationRules(
+          { customFields: userDto.customFields },
+          tenantId,
+          userDto.userId
+        );
+        if (location.issue) {
+          return APIResponse.error(
+            response,
+            apiId,
+            location.issue.error,
+            location.issue.message,
+            location.issue.status,
+            location.issue.field
+          );
+        }
+        if (location.stateName && location.stateName !== user.state) {
+          userDto.userData = { ...(userDto.userData ?? {}), state: location.stateName };
         }
       }
 
@@ -1882,42 +1928,36 @@ export class PostgresUserService implements IServicelocator {
   }
 
   /**
-   * Task 20: resolves the organisation for a code in a tenant. An existing code
-   * always keeps its stored name, so one code never ends up with two names. A
-   * new code needs a name and is inserted into "Organisations".
-   * Returns the name to store on the user, or an error message.
+   * B10: the organisation for a code in a tenant. Users may only take an existing,
+   * active organisation (Org Management); a typed-in code no longer creates one.
+   * The name stored on the user always comes from this row.
    */
-  private async resolveOrganisation(
+  private async resolveActiveOrganisation(
     tenantId: string | null,
-    organisationCode: string,
-    organisationName: string | null | undefined,
-    actorId: string | null
-  ): Promise<{ name?: string; error?: string }> {
-    const existing = await this.usersRepository.query(
-      `SELECT "name" FROM public."Organisations"
+    organisationCode: string
+  ): Promise<{ name?: string; issue?: UserFieldIssue }> {
+    const rows = await this.usersRepository.query(
+      `SELECT "name", "isActive" FROM public."Organisations"
         WHERE "code" = $1 AND "tenantId" IS NOT DISTINCT FROM $2 LIMIT 1`,
       [organisationCode, tenantId]
     );
-    if (existing.length > 0) {
-      return { name: existing[0].name };
+    if (rows.length === 0) {
+      return {
+        issue: invalidField(
+          'organisationCode',
+          API_RESPONSES.ORGANISATION_NOT_FOUND(organisationCode)
+        ),
+      };
     }
-    if (!organisationName) {
-      return { error: API_RESPONSES.ORGANISATION_NAME_REQUIRED };
+    if (rows[0].isActive === false) {
+      return {
+        issue: invalidField(
+          'organisationCode',
+          API_RESPONSES.ORGANISATION_INACTIVE(organisationCode)
+        ),
+      };
     }
-    // ON CONFLICT covers two concurrent creates with the same new code; the
-    // re-select below then returns whichever name won.
-    await this.usersRepository.query(
-      `INSERT INTO public."Organisations" ("tenantId", "code", "name", "createdBy")
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT DO NOTHING`,
-      [tenantId, organisationCode, organisationName, actorId]
-    );
-    const saved = await this.usersRepository.query(
-      `SELECT "name" FROM public."Organisations"
-        WHERE "code" = $1 AND "tenantId" IS NOT DISTINCT FROM $2 LIMIT 1`,
-      [organisationCode, tenantId]
-    );
-    return { name: saved[0]?.name ?? organisationName };
+    return { name: rows[0].name };
   }
 
   /**
@@ -1957,17 +1997,19 @@ export class PostgresUserService implements IServicelocator {
   }
 
   /**
-   * Task 20: validates and fills employeeId / organisationCode / organisationName
+   * Task 20 / B10: validates and fills employeeId / organisationCode / organisationName
    * on a create or update payload (mutates `data`). `current` is the stored
    * user on update, so a partial update is checked against the merged values.
-   * Returns null when valid, or { status, message } to send back.
+   * A new or changed code must be an existing, active organisation; the name always
+   * comes from that row (a client-sent name is ignored). An unchanged code is not
+   * re-checked, so a user whose organisation was deactivated can still be edited.
+   * Returns null when valid, or the issue to send back.
    */
   private async applyOrganisationFields(
     data: Record<string, any>,
     tenantIds: string[],
-    actorId: string | null,
     current?: Partial<User>
-  ): Promise<{ status: HttpStatus; error: string; message: string } | null> {
+  ): Promise<UserFieldIssue | null> {
     const touched =
       data &&
       ('employeeId' in data ||
@@ -1985,35 +2027,31 @@ export class PostgresUserService implements IServicelocator {
       'employeeId' in data ? data.employeeId : current?.employeeId ?? null;
 
     if (employeeId && !code) {
-      return {
-        status: HttpStatus.BAD_REQUEST,
-        error: API_RESPONSES.BAD_REQUEST,
-        message: API_RESPONSES.ORGANISATION_CODE_REQUIRED,
-      };
+      return invalidField(
+        'organisationCode',
+        API_RESPONSES.ORGANISATION_CODE_REQUIRED
+      );
     }
 
     if (code) {
-      const codeChanged = code !== current?.organisationCode;
-      const nameSent = 'organisationName' in data;
-      if (codeChanged || nameSent) {
-        const org = await this.resolveOrganisation(
+      const codeChanged = code !== (current?.organisationCode ?? null);
+      if (codeChanged) {
+        const org = await this.resolveActiveOrganisation(
           tenantIds?.[0] ?? null,
-          code,
-          data.organisationName,
-          actorId
+          code
         );
-        if (org.error) {
-          return {
-            status: HttpStatus.BAD_REQUEST,
-            error: API_RESPONSES.BAD_REQUEST,
-            message: org.error,
-          };
-        }
+        if (org.issue) return org.issue;
         data.organisationName = org.name;
+      } else if ('organisationName' in data) {
+        // Same code: keep the stored name, whatever the client sent.
+        delete data.organisationName;
       }
     } else if ('organisationCode' in data) {
       // Code cleared: the name goes with it.
       data.organisationName = null;
+    } else if ('organisationName' in data) {
+      // A name without a code is not stored.
+      delete data.organisationName;
     }
 
     if (
@@ -2024,10 +2062,281 @@ export class PostgresUserService implements IServicelocator {
       return {
         status: HttpStatus.CONFLICT,
         error: API_RESPONSES.EMPLOYEE_ID_EXISTS,
+        field: 'employeeId',
         message: API_RESPONSES.EMPLOYEE_ID_EXISTS_MESSAGE(employeeId, code),
       };
     }
     return null;
+  }
+
+  /**
+   * B10 / Task 26: checks the state, district and branch of a create or update and
+   * returns the state's name (for Users.state).
+   *
+   * - Location custom fields are recognised by public."Fields".name (states, city, block,
+   *   branch_other), so the client keeps sending the field ids it already uses.
+   * - A top-level `state` / `district` / `branch` (bulk upload columns) may be a value, a
+   *   name or (branch) a code; it is resolved and added as the matching custom field.
+   * - A new or changed branch must exist, be active and belong to the user's district.
+   *   An unchanged branch is not re-checked, so other edits of a user whose branch was
+   *   deactivated still go through.
+   * - The old free-text "Other" branch (branch_other) is refused when a new value is sent;
+   *   clearing it, or re-sending the stored value, is allowed.
+   */
+  async applyLocationRules(
+    dto: { customFields?: any[]; state?: any; district?: any; branch?: any },
+    tenantId: string | null,
+    currentUserId?: string
+  ): Promise<{ issue?: UserFieldIssue; stateName?: string }> {
+    const customFields: any[] = Array.isArray(dto?.customFields)
+      ? dto.customFields
+      : [];
+    const sentIds = customFields
+      .map((f) => f?.fieldId)
+      .filter((id) => id && isUUID(id));
+    const fieldRows: Array<{ fieldId: string; name: string }> = sentIds.length
+      ? await this.usersRepository.query(
+          `SELECT "fieldId", "name" FROM public."Fields" WHERE "fieldId" = ANY($1::uuid[])`,
+          [sentIds]
+        )
+      : [];
+    const nameById = new Map(fieldRows.map((r) => [r.fieldId, r.name]));
+    const sent = (name: string) =>
+      customFields.find((f) => nameById.get(f?.fieldId) === name);
+
+    // Stored values, to tell a change from a re-send on update
+    let stored = new Map<string, string>();
+    if (currentUserId) {
+      const rows: Array<{ name: string; value: string }> =
+        await this.usersRepository.query(
+          `SELECT F."name", FV."value" FROM public."FieldValues" FV
+             JOIN public."Fields" F ON F."fieldId" = FV."fieldId"
+            WHERE FV."itemId" = $1 AND F."name" = ANY($2)`,
+          [currentUserId, Object.values(LOCATION_FIELD_NAMES)]
+        );
+      stored = new Map(rows.map((r) => [r.name, r.value]));
+    }
+
+    // "Other" branch: no new values
+    const otherField = sent(LOCATION_FIELD_NAMES.BRANCH_OTHER);
+    if (otherField) {
+      const other = firstFieldValue(otherField.value);
+      if (other && other !== (stored.get(LOCATION_FIELD_NAMES.BRANCH_OTHER) ?? null)) {
+        return {
+          issue: invalidField(
+            'branchOther',
+            API_RESPONSES.BRANCH_OTHER_NOT_ALLOWED
+          ),
+        };
+      }
+    }
+
+    const findFieldId = async (name: string): Promise<string | null> => {
+      const [row] = await this.usersRepository.query(
+        `SELECT "fieldId" FROM public."Fields"
+          WHERE "name" = $1 AND "context" IS NULL
+          ORDER BY "createdAt" ASC LIMIT 1`,
+        [name]
+      );
+      return row?.fieldId ?? null;
+    };
+    const addField = async (name: string, value: string) => {
+      const fieldId = await findFieldId(name);
+      if (!fieldId) {
+        LoggerUtil.warn(
+          `Custom field "${name}" not found; value ${value} not stored as a custom field`
+        );
+        return;
+      }
+      customFields.push({ fieldId, value: [value] });
+      nameById.set(fieldId, name);
+      dto.customFields = customFields;
+    };
+
+    // State
+    let stateValue = firstFieldValue(sent(LOCATION_FIELD_NAMES.STATE)?.value);
+    let stateName: string | undefined;
+    const typedState = firstFieldValue(dto?.state);
+    if (stateValue || typedState) {
+      const [row] = await this.usersRepository.query(
+        `SELECT "value", "name" FROM public."states"
+          WHERE "tenantId" IS NOT DISTINCT FROM $1
+            AND ("value" = $2 OR LOWER("name") = LOWER($2))
+          ORDER BY ("value" = $2) DESC LIMIT 1`,
+        [tenantId, stateValue ?? typedState]
+      );
+      if (!row) {
+        return {
+          issue: invalidField(
+            'state',
+            API_RESPONSES.STATE_NOT_FOUND(stateValue ?? typedState)
+          ),
+        };
+      }
+      stateName = row.name;
+      if (!stateValue) {
+        stateValue = row.value;
+        await addField(LOCATION_FIELD_NAMES.STATE, row.value);
+      }
+    }
+
+    // District
+    let districtValue = firstFieldValue(
+      sent(LOCATION_FIELD_NAMES.DISTRICT)?.value
+    );
+    const typedDistrict = firstFieldValue(dto?.district);
+    if (!districtValue && typedDistrict) {
+      const params: any[] = [tenantId, typedDistrict];
+      let byState = '';
+      if (stateValue) {
+        params.push(stateValue);
+        byState = ' AND "controllingfieldfk" = $3';
+      }
+      const [row] = await this.usersRepository.query(
+        `SELECT "value" FROM public."city"
+          WHERE "tenantId" IS NOT DISTINCT FROM $1${byState}
+            AND ("value" = $2 OR LOWER("name") = LOWER($2))
+          ORDER BY ("value" = $2) DESC LIMIT 1`,
+        params
+      );
+      if (!row) {
+        return {
+          issue: invalidField(
+            'district',
+            API_RESPONSES.DISTRICT_NOT_FOUND(typedDistrict)
+          ),
+        };
+      }
+      districtValue = row.value;
+      await addField(LOCATION_FIELD_NAMES.DISTRICT, row.value);
+    }
+    if (!districtValue) {
+      districtValue = stored.get(LOCATION_FIELD_NAMES.DISTRICT) ?? null;
+    }
+
+    // Branch
+    const branchValue = firstFieldValue(sent(LOCATION_FIELD_NAMES.BRANCH)?.value);
+    const typedBranch = firstFieldValue(dto?.branch);
+    const branchToCheck = branchValue ?? typedBranch;
+    const branchChanged =
+      branchToCheck &&
+      (typedBranch ||
+        branchValue !== (stored.get(LOCATION_FIELD_NAMES.BRANCH) ?? null));
+    if (branchChanged) {
+      if (!districtValue) {
+        return {
+          issue: invalidField('district', API_RESPONSES.BRANCH_DISTRICT_REQUIRED),
+        };
+      }
+      // A typed branch may be its value, code or name (in the district)
+      const rows: Array<{
+        value: string;
+        name: string;
+        isActive: boolean;
+        districtValue: string;
+      }> = await this.usersRepository.query(
+        `SELECT "value", "name", "isActive", "controllingfieldfk" AS "districtValue"
+           FROM public."block"
+          WHERE "tenantId" IS NOT DISTINCT FROM $1
+            AND ("value" = $2
+                 OR ($3::boolean AND (UPPER("code") = UPPER($2)
+                     OR ("controllingfieldfk" = $4 AND LOWER("name") = LOWER($2)))))
+          ORDER BY ("value" = $2) DESC, ("controllingfieldfk" = $4) DESC LIMIT 1`,
+        [tenantId, branchToCheck, !branchValue, districtValue]
+      );
+      const branch = rows[0];
+      if (!branch) {
+        return {
+          issue: invalidField(
+            'branch',
+            API_RESPONSES.BRANCH_VALUE_NOT_FOUND(branchToCheck)
+          ),
+        };
+      }
+      if (branch.districtValue !== districtValue) {
+        return {
+          issue: invalidField(
+            'branch',
+            API_RESPONSES.BRANCH_NOT_IN_DISTRICT(branch.name)
+          ),
+        };
+      }
+      if (branch.isActive === false) {
+        return {
+          issue: invalidField('branch', API_RESPONSES.BRANCH_INACTIVE(branch.name)),
+        };
+      }
+      if (!branchValue) {
+        await addField(LOCATION_FIELD_NAMES.BRANCH, branch.value);
+      }
+    }
+
+    // The bulk columns are now custom fields; they are not User columns
+    delete dto.district;
+    delete dto.branch;
+    return { stateName };
+  }
+
+  /**
+   * Task 26 + B10: everything a new Swadhaar user is checked against before the
+   * Keycloak account is created. Used by createUser and by bulk upload, so both
+   * accept and refuse the same rows. Mutates `dto`: organisation name from the code,
+   * resolved location custom fields, and `state` set to the state's name (Users.state).
+   * `existingUserId` is the user a bulk row updates (so its own Employee ID is no clash).
+   */
+  async prepareUserCreate(
+    dto: UserCreateDto,
+    tenantIds: string[],
+    existingUserId?: string
+  ): Promise<UserFieldIssue | null> {
+    const roleIds = (dto.tenantCohortRoleMapping ?? [])
+      .map((m) => m?.roleId)
+      .filter((id) => id && isUUID(id));
+    const roles = roleIds.length
+      ? await this.roleRepository.find({
+          where: { roleId: In(roleIds) },
+          select: ['roleId', 'roleType'],
+        })
+      : [];
+
+    const stateFieldSent = await this.hasLocationField(
+      dto.customFields,
+      LOCATION_FIELD_NAMES.STATE
+    );
+    const missing = findMissingCreateField({
+      firstName: dto.firstName,
+      mobile: dto.mobile,
+      hasState: stateFieldSent || hasText(dto.state),
+      employeeId: dto.employeeId,
+      organisationCode: dto.organisationCode,
+      roleTypes: roles.map((r) => r.roleType),
+    });
+    if (missing) return missingField(missing);
+
+    const tenantId = tenantIds?.[0] ?? null;
+    const location = await this.applyLocationRules(dto as any, tenantId);
+    if (location.issue) return location.issue;
+    dto.state = location.stateName ?? null;
+
+    const current = existingUserId
+      ? await this.usersRepository.findOne({ where: { userId: existingUserId } })
+      : undefined;
+    return this.applyOrganisationFields(dto as any, tenantIds, current ?? undefined);
+  }
+
+  private async hasLocationField(
+    customFields: any[] | undefined,
+    name: string
+  ): Promise<boolean> {
+    const withValue = (customFields ?? []).filter(
+      (f) => f?.fieldId && isUUID(f.fieldId) && firstFieldValue(f.value)
+    );
+    if (withValue.length === 0) return false;
+    const rows = await this.usersRepository.query(
+      `SELECT 1 FROM public."Fields" WHERE "fieldId" = ANY($1::uuid[]) AND "name" = $2 LIMIT 1`,
+      [withValue.map((f) => f.fieldId), name]
+    );
+    return rows.length > 0;
   }
 
   /** Tenants a user belongs to (used when an update has no tenantid header). */
@@ -2341,6 +2650,28 @@ export class PostgresUserService implements IServicelocator {
         );
       }
 
+      // Task 26 + B10: mandatory fields, organisation, state / district / branch. Checked
+      // before the Keycloak user is created so a refusal never leaves an orphan IdP account.
+      {
+        const tenantIds = (userCreateDto.tenantCohortRoleMapping ?? [])
+          .map((m) => m?.tenantId)
+          .filter(Boolean);
+        if (tenantIds.length === 0 && request?.headers?.tenantid) {
+          tenantIds.push(request.headers.tenantid);
+        }
+        const issue = await this.prepareUserCreate(userCreateDto, tenantIds);
+        if (issue) {
+          return APIResponse.error(
+            response,
+            apiId,
+            issue.error,
+            issue.message,
+            issue.status,
+            issue.field
+          );
+        }
+      }
+
       let customFieldError;
       if (userCreateDto.customFields && userCreateDto.customFields.length > 0) {
         customFieldError = await this.validateCustomField(
@@ -2379,31 +2710,6 @@ export class PostgresUserService implements IServicelocator {
           validatedRoles.join('; '),
           HttpStatus.BAD_REQUEST
         );
-      }
-
-      // Task 20: organisation identity, checked before the Keycloak user is
-      // created so a duplicate Employee ID never leaves an orphan IdP account.
-      {
-        const tenantIds = (userCreateDto.tenantCohortRoleMapping ?? [])
-          .map((m) => m?.tenantId)
-          .filter(Boolean);
-        if (tenantIds.length === 0 && request?.headers?.tenantid) {
-          tenantIds.push(request.headers.tenantid);
-        }
-        const orgIssue = await this.applyOrganisationFields(
-          userCreateDto as any,
-          tenantIds,
-          userCreateDto.createdBy ?? null
-        );
-        if (orgIssue) {
-          return APIResponse.error(
-            response,
-            apiId,
-            orgIssue.error,
-            orgIssue.message,
-            orgIssue.status
-          );
-        }
       }
 
       userCreateDto.username = userCreateDto.username.toLocaleLowerCase();
@@ -2635,6 +2941,10 @@ export class PostgresUserService implements IServicelocator {
         );
       }
 
+      // Task 30: welcome email once the user is saved. Not awaited and never
+      // fails the request; a user without email is skipped.
+      this.sendWelcomeEmailInBackground(result.userId);
+
       APIResponse.success(
         response,
         apiId,
@@ -2682,6 +2992,8 @@ export class PostgresUserService implements IServicelocator {
     user.country = userDto?.country ?? null;
     user.permanentCountry = userDto?.permanentCountry ?? null;
     user.currentCountry = userDto?.currentCountry ?? null;
+    // Task 26: the state's name, resolved in prepareUserCreate (the state custom field keeps its value)
+    user.state = (userDto as UserCreateDto)?.state ?? null;
     // Task 20 (already normalised and checked in createUser)
     user.employeeId = (userDto as UserCreateDto)?.employeeId ?? null;
     user.organisationCode = (userDto as UserCreateDto)?.organisationCode ?? null;
@@ -4678,6 +4990,112 @@ export class PostgresUserService implements IServicelocator {
         `${API_RESPONSES.EMAIL_NOTIFICATION_ERROR}:  ${e.message}`
       );
     }
+  }
+
+  /**
+   * Task 30: sends the WELCOME_USER email (notification service, context USER) to a
+   * user. Replacements: {name}, {organisation}, {employeeId}, {appLink}; the app link
+   * is WELCOME_EMAIL_APP_URL. No password is sent: learners sign in with phone OTP.
+   * Returns 'NO_EMAIL' when the user has no email (nothing sent); throws on failure.
+   */
+  async sendWelcomeEmail(user: Partial<User>): Promise<'SENT' | 'NO_EMAIL'> {
+    const email = (user?.email ?? '').trim();
+    if (!email) return 'NO_EMAIL';
+    const appLink = (
+      this.configService.get<string>('WELCOME_EMAIL_APP_URL') ?? ''
+    ).trim();
+    if (!appLink) {
+      throw new Error(API_RESPONSES.WELCOME_EMAIL_APP_URL_MISSING);
+    }
+    // The notification service leaves a placeholder as is when its value is empty
+    const orDash = (v: unknown) => (hasText(v) ? String(v).trim() : '-');
+    const name = [user.firstName, user.middleName, user.lastName]
+      .filter((part) => hasText(part))
+      .join(' ');
+    await this.sendEmailNotification(
+      'USER',
+      WELCOME_EMAIL_KEY,
+      {
+        '{name}': orDash(name || user.username),
+        '{organisation}': orDash(user.organisationName ?? user.organisationCode),
+        '{employeeId}': orDash(user.employeeId),
+        '{appLink}': appLink,
+      },
+      [email]
+    );
+    return 'SENT';
+  }
+
+  /** Task 30: welcome email after create. Never throws; a failure is only logged. */
+  private sendWelcomeEmailInBackground(userId: string): void {
+    if (!userId) return;
+    void (async () => {
+      try {
+        const user = await this.usersRepository.findOne({ where: { userId } });
+        if (!user) return;
+        const outcome = await this.sendWelcomeEmail(user);
+        if (outcome === 'NO_EMAIL') {
+          LoggerUtil.log(
+            `Welcome email skipped for user ${userId}: no email`,
+            APIID.USER_CREATE
+          );
+        }
+      } catch (error) {
+        LoggerUtil.error(
+          `Welcome email failed for user ${userId}`,
+          `Error: ${error?.message}`,
+          APIID.USER_CREATE
+        );
+      }
+    })();
+  }
+
+  /** Task 30: POST /user/v1/resend-welcome/:userId */
+  async resendWelcomeEmail(userId: string, response: Response) {
+    const apiId = APIID.USER_RESEND_WELCOME;
+    const user = await this.usersRepository.findOne({ where: { userId } });
+    if (!user) {
+      return APIResponse.error(
+        response,
+        apiId,
+        API_RESPONSES.NOT_FOUND,
+        API_RESPONSES.USER_NOT_FOUND,
+        HttpStatus.NOT_FOUND
+      );
+    }
+    try {
+      const outcome = await this.sendWelcomeEmail(user);
+      if (outcome === 'NO_EMAIL') {
+        return APIResponse.error(
+          response,
+          apiId,
+          API_RESPONSES.BAD_REQUEST,
+          API_RESPONSES.WELCOME_EMAIL_NO_EMAIL,
+          HttpStatus.BAD_REQUEST,
+          'email'
+        );
+      }
+    } catch (error) {
+      LoggerUtil.error(
+        `Welcome email failed for user ${userId}`,
+        `Error: ${error?.message}`,
+        apiId
+      );
+      return APIResponse.error(
+        response,
+        apiId,
+        API_RESPONSES.WELCOME_EMAIL_FAILED,
+        error?.message || API_RESPONSES.WELCOME_EMAIL_FAILED,
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    return APIResponse.success(
+      response,
+      apiId,
+      { userId: user.userId, email: user.email },
+      HttpStatus.OK,
+      API_RESPONSES.WELCOME_EMAIL_SENT
+    );
   }
 
   /**

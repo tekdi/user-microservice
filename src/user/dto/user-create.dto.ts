@@ -223,7 +223,8 @@ export class UserCreateDto {
 
   @ApiPropertyOptional({
     type: String,
-    description: 'Organisation code (stored upper-case, unique per tenant)',
+    description:
+      'Code of an existing, active organisation (Org Management). Stored upper-case. Required for organisation-role users',
     example: 'SWADHAR1',
     maxLength: 30,
   })
@@ -239,7 +240,7 @@ export class UserCreateDto {
   @ApiPropertyOptional({
     type: String,
     description:
-      'Organisation name. Required when organisationCode is new; ignored (the stored name wins) when the code already exists',
+      'Ignored: the name is taken from the organisation of organisationCode (Org Management)',
     example: 'Swadhaar FinAccess 1',
     maxLength: 150,
   })

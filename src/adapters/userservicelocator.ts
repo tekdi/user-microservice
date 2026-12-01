@@ -49,6 +49,7 @@ export interface IServicelocator {
   );
   checkUser(body: any, response);
   deleteUserById(userId: string, response: Response): Promise<any>;
+  resendWelcomeEmail(userId: string, response: Response): Promise<any>;
   anonymizeUsers(
     userAnonymizeDto: UserAnonymizeDto,
     request: any,
