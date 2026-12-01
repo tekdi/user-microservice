@@ -1,0 +1,3576 @@
+{
+  "info": {
+    "name": "user-microservice (Pratham / Shiksha)",
+    "description": "Generated from tekdi/user-microservice@fb726eb (branch sdbv_rbac_changes) on 2026-11-30.\n\nAuthentication: obtain an access token from POST /user/v1/auth/login (or your Keycloak realm) and set the collection variable accessToken. Never commit real tokens or credentials into this file.\n\nNo request examples or response examples are included: they must come from code, tests or approved samples. Do not point baseUrl at production.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "hostUrl",
+      "value": "http://localhost:3000",
+      "description": "Service host without prefix (used for /health)"
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/user/v1",
+      "description": "Service base URL including the global prefix"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "description": "Keycloak access token — set locally, never commit"
+    },
+    {
+      "key": "rbacToken",
+      "value": "",
+      "description": "RBAC token from GET /auth/rbac/token — set locally, never commit"
+    },
+    {
+      "key": "tenantId",
+      "value": "",
+      "description": "Tenant UUID"
+    },
+    {
+      "key": "academicYearId",
+      "value": "",
+      "description": "Academic year UUID"
+    },
+    {
+      "key": "deviceId",
+      "value": "",
+      "description": "Device identifier (cohortmember/create)"
+    }
+  ],
+  "item": [
+    {
+      "name": "academicyears",
+      "item": [
+        {
+          "name": "POST /user/v1/academicyears/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/academicyears/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "academicyears",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AcademicyearsController.createAcademicYears() — src/academicyears/academicyears.controller.ts:42\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: AcademicYearDto — see api/reference/user-microservice/academicyears.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/academicyears/list",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/academicyears/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "academicyears",
+                "list"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AcademicyearsController.getAcademicYearList() — src/academicyears/academicyears.controller.ts:63\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: AcademicYearSearchDto — see api/reference/user-microservice/academicyears.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/academicyears/:id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/academicyears/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "academicyears",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: AcademicyearsController.getAcademicYearById() — src/academicyears/academicyears.controller.ts:84\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "app-and-health",
+      "item": [
+        {
+          "name": "GET /user/v1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "rbac_token",
+                "value": "{{rbacToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AppController.getHello() — src/app.controller.ts:18\nAuth: Keycloak JWT + RBAC token.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/files/:fileName",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/:fileName",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                ":fileName"
+              ],
+              "variable": [
+                {
+                  "key": "fileName",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: AppController.seeUploadedFile() — src/app.controller.ts:28\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{hostUrl}}/health",
+              "host": [
+                "{{hostUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: HealthController.getHealth() — src/health.controller.ts:13\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "POST /user/v1/auth/login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AuthController.login() — src/auth/auth.controller.ts:46\nAuth: None (rate-limited).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: AuthDto — see api/reference/user-microservice/auth.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/auth",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AuthController.getUserByAuth() — src/auth/auth.controller.ts:57\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/auth/refresh",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AuthController.refreshToken() — src/auth/auth.controller.ts:71\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: RefreshTokenRequestBody — see api/reference/user-microservice/auth.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AuthController.logout() — src/auth/auth.controller.ts:85\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: LogoutRequestBody — see api/reference/user-microservice/auth.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/auth/public-key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/public-key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "public-key"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AuthController.getPublicKey() — src/auth/auth.controller.ts:96\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "authRbac",
+      "item": [
+        {
+          "name": "GET /user/v1/auth/rbac/token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/rbac/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "rbac",
+                "token"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AuthRbacController.signInRbac() — src/authRbac/authRbac.controller.ts:22\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "automatic-member",
+      "item": [
+        {
+          "name": "POST /user/v1/automaticMember",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/automaticMember",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "automaticMember"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AutomaticMemberController.create() — src/automatic-member/automatic-member.controller.ts:10\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CreateAutomaticMemberDto — see api/reference/user-microservice/automatic-member.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/automaticMember",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/automaticMember",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "automaticMember"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AutomaticMemberController.findAll() — src/automatic-member/automatic-member.controller.ts:16\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/automaticMember/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/automaticMember/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "automaticMember",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: AutomaticMemberController.findOne() — src/automatic-member/automatic-member.controller.ts:21\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/automaticMember/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/automaticMember/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "automaticMember",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: AutomaticMemberController.update() — src/automatic-member/automatic-member.controller.ts:26\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: UpdateAutomaticMemberDto — see api/reference/user-microservice/automatic-member.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/automaticMember/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/automaticMember/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "automaticMember",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: AutomaticMemberController.remove() — src/automatic-member/automatic-member.controller.ts:31\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "cohort",
+      "item": [
+        {
+          "name": "GET /user/v1/cohort/cohortHierarchy/:cohortId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/cohortHierarchy/:cohortId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "cohortHierarchy",
+                ":cohortId"
+              ],
+              "variable": [
+                {
+                  "key": "cohortId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": [
+                {
+                  "key": "children",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "customField",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: CohortController.getCohortsDetails() — src/cohort/cohort.controller.ts:61\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/cohort/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortController.createCohort() — src/cohort/cohort.controller.ts:90\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortCreateDto — see api/reference/user-microservice/cohort.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/cohort/search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "search"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortController.searchCohort() — src/cohort/cohort.controller.ts:133\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortSearchDto — see api/reference/user-microservice/cohort.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /user/v1/cohort/update/:cohortId",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/update/:cohortId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "update",
+                ":cohortId"
+              ],
+              "variable": [
+                {
+                  "key": "cohortId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: CohortController.updateCohort() — src/cohort/cohort.controller.ts:167\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortUpdateDto — see api/reference/user-microservice/cohort.md",
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/cohort/updateStatus",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/updateStatus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "updateStatus"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortController.updateCohortStatuses() — src/cohort/cohort.controller.ts:196\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortStatusUpdateDto — see api/reference/user-microservice/cohort.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/cohort/delete/:cohortId",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/delete/:cohortId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "delete",
+                ":cohortId"
+              ],
+              "variable": [
+                {
+                  "key": "cohortId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: CohortController.updateCohortStatus() — src/cohort/cohort.controller.ts:218\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/cohort/mycohorts/:userId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/mycohorts/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "mycohorts",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": [
+                {
+                  "key": "children",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "customField",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: CohortController.getCohortsHierarachyData() — src/cohort/cohort.controller.ts:233\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/cohort/geographical-hierarchy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort/geographical-hierarchy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort",
+                "geographical-hierarchy"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortController.getUserGeographicalHierarchy() — src/cohort/cohort.controller.ts:273\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: GeographicalHierarchySearchDto — see api/reference/user-microservice/cohort.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "cohortAcademicYear",
+      "item": [
+        {
+          "name": "POST /user/v1/cohort-academic-year/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohort-academic-year/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohort-academic-year",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortAcademicYearController.createCohortAcademicYear() — src/cohortAcademicYear/cohortAcademicYear.controller.ts:24\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortAcademicYearDto — see api/reference/user-microservice/cohortAcademicYear.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "cohortMembers",
+      "item": [
+        {
+          "name": "POST /user/v1/cohortmember/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              },
+              {
+                "key": "deviceid",
+                "value": "{{deviceId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohortmember/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohortmember",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortMembersController.createCohortMembers() — src/cohortMembers/cohortMembers.controller.ts:54\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortMembersDto — see api/reference/user-microservice/cohortMembers.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/cohortmember/read/:cohortId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohortmember/read/:cohortId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohortmember",
+                "read",
+                ":cohortId"
+              ],
+              "variable": [
+                {
+                  "key": "cohortId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": [
+                {
+                  "key": "fieldvalue",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: CohortMembersController.getCohortMembers() — src/cohortMembers/cohortMembers.controller.ts:104\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/cohortmember/list",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohortmember/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohortmember",
+                "list"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortMembersController.searchCohortMembers() — src/cohortMembers/cohortMembers.controller.ts:145\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortMembersSearchDto — see api/reference/user-microservice/cohortMembers.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /user/v1/cohortmember/update/:cohortmembershipid",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohortmember/update/:cohortmembershipid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohortmember",
+                "update",
+                ":cohortmembershipid"
+              ],
+              "variable": [
+                {
+                  "key": "cohortmembershipid",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: CohortMembersController.updateCohortMembers() — src/cohortMembers/cohortMembers.controller.ts:188\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CohortMembersUpdateDto — see api/reference/user-microservice/cohortMembers.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/cohortmember/delete/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohortmember/delete/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohortmember",
+                "delete",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: CohortMembersController.deleteCohortMember() — src/cohortMembers/cohortMembers.controller.ts:223\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/cohortmember/bulkCreate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cohortmember/bulkCreate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cohortmember",
+                "bulkCreate"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CohortMembersController.createBulkCohortMembers() — src/cohortMembers/cohortMembers.controller.ts:246\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: BulkCohortMember — see api/reference/user-microservice/cohortMembers.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "cron",
+      "item": [
+        {
+          "name": "POST /user/v1/cron/navapatham/assign-students",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cron/navapatham/assign-students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cron",
+                "navapatham",
+                "assign-students"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CronController.triggerAssignStudents() — src/cron/cron.controller.ts:24\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/cron/pragyanpath/map-users",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cron/pragyanpath/map-users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cron",
+                "pragyanpath",
+                "map-users"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: CronController.triggerMapPrathaUsers() — src/cron/cron.controller.ts:51\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "fields",
+      "item": [
+        {
+          "name": "POST /user/v1/fields/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FieldsController.createFields() — src/fields/fields.controller.ts:53\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FieldsDto — see api/reference/user-microservice/fields.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/fields/update/:fieldId",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fields/update/:fieldId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "update",
+                ":fieldId"
+              ],
+              "variable": [
+                {
+                  "key": "fieldId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: FieldsController.updateFields() — src/fields/fields.controller.ts:71\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FieldsUpdateDto — see api/reference/user-microservice/fields.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/fields/search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "search"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FieldsController.searchFields() — src/fields/fields.controller.ts:89\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FieldsSearchDto — see api/reference/user-microservice/fields.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/fields/values/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields/values/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "values",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FieldsController.createFieldValues() — src/fields/fields.controller.ts:114\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FieldValuesDto — see api/reference/user-microservice/fields.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/fields/values/search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields/values/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "values",
+                "search"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FieldsController.searchFieldValues() — src/fields/fields.controller.ts:134\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FieldValuesSearchDto — see api/reference/user-microservice/fields.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/fields/options/read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fields/options/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "options",
+                "read"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FieldsController.getFieldOptions() — src/fields/fields.controller.ts:154\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FieldsOptionsSearchDto — see api/reference/user-microservice/fields.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/fields/options/delete/:fieldName",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields/options/delete/:fieldName",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "options",
+                "delete",
+                ":fieldName"
+              ],
+              "variable": [
+                {
+                  "key": "fieldName",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": [
+                {
+                  "key": "option",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "context",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "contextType",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: FieldsController.deleteFieldOptions() — src/fields/fields.controller.ts:174\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/fields/formFields",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fields/formFields",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "formFields"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "context",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "contextType",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: FieldsController.getFormData() — src/fields/fields.controller.ts:204\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/fields/values/delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields/values/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fields",
+                "values",
+                "delete"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FieldsController.deleteFieldValues() — src/fields/fields.controller.ts:227\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FieldValuesDeleteDto — see api/reference/user-microservice/fields.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "forms",
+      "item": [
+        {
+          "name": "GET /user/v1/form/read",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/form/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "form",
+                "read"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FormsController.getFormData() — src/forms/forms.controller.ts:34\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/form/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/form/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "form",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: FormsController.createCohort() — src/forms/forms.controller.ts:60\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: FormCreateDto — see api/reference/user-microservice/forms.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "location",
+      "item": [
+        {
+          "name": "POST /user/v1/locations",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: LocationController.create() — src/location/location.controller.ts:19\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CreateLocationDto — see api/reference/user-microservice/location.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/locations/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: LocationController.findOne() — src/location/location.controller.ts:27\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/locations/update/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/update/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                "update",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: LocationController.update() — src/location/location.controller.ts:35\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: any — see api/reference/user-microservice/location.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/locations/delete/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/delete/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                "delete",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: LocationController.remove() — src/location/location.controller.ts:44\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/locations/search",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                "search"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: LocationController.search() — src/location/location.controller.ts:52\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: any — see api/reference/user-microservice/location.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "permissionRbac-rolePermissionMapping",
+      "item": [
+        {
+          "name": "POST /user/v1/role-permission/create",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/role-permission/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "role-permission",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: RolePermissionMappingController.createPermission() — src/permissionRbac/rolePermissionMapping/role-permission-mapping.controller.ts:12\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: RolePermissionCreateDto — see api/reference/user-microservice/permissionRbac-rolePermissionMapping.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/role-permission/get",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/role-permission/get",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "role-permission",
+                "get"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: RolePermissionMappingController.getPermission() — src/permissionRbac/rolePermissionMapping/role-permission-mapping.controller.ts:25\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: string — see api/reference/user-microservice/permissionRbac-rolePermissionMapping.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/role-permission/update",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/role-permission/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "role-permission",
+                "update"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: RolePermissionMappingController.updatePermission() — src/permissionRbac/rolePermissionMapping/role-permission-mapping.controller.ts:38\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: RolePermissionCreateDto — see api/reference/user-microservice/permissionRbac-rolePermissionMapping.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/role-permission/delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/role-permission/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "role-permission",
+                "delete"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: RolePermissionMappingController.deletePermission() — src/permissionRbac/rolePermissionMapping/role-permission-mapping.controller.ts:50\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: string — see api/reference/user-microservice/permissionRbac-rolePermissionMapping.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "rbac-assign-privilege",
+      "item": [
+        {
+          "name": "POST /user/v1/assignprivilege",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assignprivilege",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignprivilege"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AssignPrivilegeController.create() — src/rbac/assign-privilege/assign-privilege.controller.ts:38\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CreatePrivilegeRoleDto — see api/reference/user-microservice/rbac-assign-privilege.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/assignprivilege/:roleid",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assignprivilege/:roleid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignprivilege",
+                ":roleid"
+              ],
+              "variable": [
+                {
+                  "key": "roleid",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: AssignPrivilegeController.getRole() — src/rbac/assign-privilege/assign-privilege.controller.ts:56\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "rbac-assign-role",
+      "item": [
+        {
+          "name": "POST /user/v1/rbac/usersRoles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/usersRoles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "usersRoles"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AssignRoleController.create() — src/rbac/assign-role/assign-role.controller.ts:49\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CreateAssignRoleDto — see api/reference/user-microservice/rbac-assign-role.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/rbac/usersRoles/:userId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/usersRoles/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "usersRoles",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: AssignRoleController.getRole() — src/rbac/assign-role/assign-role.controller.ts:75\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/rbac/usersRoles/:userId",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/usersRoles/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "usersRoles",
+                ":userId"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AssignRoleController.deleteRole() — src/rbac/assign-role/assign-role.controller.ts:92\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: DeleteAssignRoleDto — see api/reference/user-microservice/rbac-assign-role.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/rbac/usersRoles/bulkUpdate",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/usersRoles/bulkUpdate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "usersRoles",
+                "bulkUpdate"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AssignRoleController.bulkUpdateUserRoles() — src/rbac/assign-role/assign-role.controller.ts:108\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: BulkAssignRoleDto — see api/reference/user-microservice/rbac-assign-role.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "rbac-privilege",
+      "item": [
+        {
+          "name": "GET /user/v1/rbac/privileges",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/privileges",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "privileges"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "roleId",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: PrivilegeController.getPrivilegebyRoleId() — src/rbac/privilege/privilege.controller.ts:49\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/rbac/privileges/:privilegeId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/privileges/:privilegeId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "privileges",
+                ":privilegeId"
+              ],
+              "variable": [
+                {
+                  "key": "privilegeId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: PrivilegeController.getPrivilege() — src/rbac/privilege/privilege.controller.ts:66\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/rbac/privileges/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/privileges/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "privileges",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: PrivilegeController.createPrivilege() — src/rbac/privilege/privilege.controller.ts:83\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CreatePrivilegesDto — see api/reference/user-microservice/rbac-privilege.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/rbac/privileges/:privilegeId",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/privileges/:privilegeId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "privileges",
+                ":privilegeId"
+              ],
+              "variable": [
+                {
+                  "key": "privilegeId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: PrivilegeController.deleteRole() — src/rbac/privilege/privilege.controller.ts:139\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "rbac-role",
+      "item": [
+        {
+          "name": "GET /user/v1/rbac/roles/read/:id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/roles/read/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "roles",
+                "read",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: RoleController.getRole() — src/rbac/role/role.controller.ts:45\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/rbac/roles/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/roles/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "roles",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: RoleController.createRole() — src/rbac/role/role.controller.ts:62\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: CreateRolesDto — see api/reference/user-microservice/rbac-role.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /user/v1/rbac/roles/update/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/roles/update/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "roles",
+                "update",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: RoleController.updateRole() — src/rbac/role/role.controller.ts:80\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: RoleDto — see api/reference/user-microservice/rbac-role.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/rbac/roles/list/roles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/roles/list/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "roles",
+                "list",
+                "roles"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: RoleController.searchRole() — src/rbac/role/role.controller.ts:98\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: RoleSearchDto — see api/reference/user-microservice/rbac-role.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/rbac/roles/delete/:roleId",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rbac/roles/delete/:roleId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rbac",
+                "roles",
+                "delete",
+                ":roleId"
+              ],
+              "variable": [
+                {
+                  "key": "roleId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: RoleController.deleteRole() — src/rbac/role/role.controller.ts:119\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "sso",
+      "item": [
+        {
+          "name": "POST /user/v1/sso/authenticate",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sso/authenticate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sso",
+                "authenticate"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: SsoController.authenticate() — src/sso/sso.controller.ts:14\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: SsoRequestDto — see api/reference/user-microservice/sso.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "tenant",
+      "item": [
+        {
+          "name": "GET /user/v1/tenant/read",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tenant/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenant",
+                "read"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: TenantController.getTenants() — src/tenant/tenant.controller.ts:22\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/tenant/search",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tenant/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenant",
+                "search"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: TenantController.searchTenants() — src/tenant/tenant.controller.ts:37\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: TenantSearchDTO — see api/reference/user-microservice/tenant.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/tenant/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenant/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenant",
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: TenantController.createTenants() — src/tenant/tenant.controller.ts:51\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: TenantCreateDto — see api/reference/user-microservice/tenant.md",
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/tenant/update/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenant/update/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenant",
+                "update",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: TenantController.updateTenants() — src/tenant/tenant.controller.ts:77\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: TenantUpdateDto — see api/reference/user-microservice/tenant.md",
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/tenant/delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenant/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenant",
+                "delete"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: TenantController.deleteTenants() — src/tenant/tenant.controller.ts:138\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "user",
+      "item": [
+        {
+          "name": "GET /user/v1/read/:userId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/read/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "read",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": [
+                {
+                  "key": "fieldvalue",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: UserController.getUser() — src/user/user.controller.ts:77\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "create"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.createUser() — src/user/user.controller.ts:122\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: UserCreateDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/update/:userid",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/update/:userid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "update",
+                ":userid"
+              ],
+              "variable": [
+                {
+                  "key": "userid",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: UserController.updateUser() — src/user/user.controller.ts:159\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: UserUpdateDTO — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/list",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "list"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.searchUser() — src/user/user.controller.ts:187\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: UserSearchDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/password-reset-link",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/password-reset-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "password-reset-link"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.sendPasswordResetLink() — src/user/user.controller.ts:214\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: SendPasswordResetLinkDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/users-hierarchy-view",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users-hierarchy-view",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users-hierarchy-view"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.searchUserMultiTenant() — src/user/user.controller.ts:231\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: UserHierarchyViewDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forgot-password"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.forgotPassword() — src/user/user.controller.ts:256\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: ForgotPasswordDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reset-password"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.resetUserPassword() — src/user/user.controller.ts:269\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: ResetUserPasswordDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/set-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/set-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "set-password"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.setUserPassword() — src/user/user.controller.ts:291\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: SetPasswordDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/check",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.checkUser() — src/user/user.controller.ts:310\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: ExistUserDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/suggestUsername",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/suggestUsername",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "suggestUsername"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.suggestUsername() — src/user/user.controller.ts:324\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: SuggestUserDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /user/v1/delete/:userId",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/delete/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "delete",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": []
+            },
+            "description": "Handler: UserController.deleteUserById() — src/user/user.controller.ts:339\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/send-otp",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/send-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "send-otp"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.sendOtp() — src/user/user.controller.ts:358\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: OtpSendDTO — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/verify-otp",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "verify-otp"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.verifyOtp() — src/user/user.controller.ts:367\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: OtpVerifyDTO — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/password-reset-otp",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/password-reset-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "password-reset-otp"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.sendPasswordResetOTP() — src/user/user.controller.ts:376\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: SendPasswordResetOTPDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/presigned-url",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/presigned-url",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "presigned-url"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "filename",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "foldername",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "fileType",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: UserController.getPresignedUrl() — src/user/user.controller.ts:388\nAuth: None in this service.\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/district-user-count",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/district-user-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "district-user-count"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.getDistrictWiseUserCount() — src/user/user.controller.ts:404\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: DistrictUserCountDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /user/v1/hierarchical-search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "tenantid",
+                "value": "{{tenantId}}",
+                "type": "text"
+              },
+              {
+                "key": "academicyearid",
+                "value": "{{academicYearId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hierarchical-search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hierarchical-search"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: UserController.getUsersByHierarchicalLocation() — src/user/user.controller.ts:424\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: HierarchicalLocationFiltersDto — see api/reference/user-microservice/user.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "userTenantMapping",
+      "item": [
+        {
+          "name": "POST /user/v1/user-tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user-tenant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user-tenant"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "description": "Handler: AssignTenantController.createUserTenantMapping() — src/userTenantMapping/user-tenant-mapping.controller.ts:51\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: UserTenantMappingDto — see api/reference/user-microservice/userTenantMapping.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /user/v1/user-tenant/:userId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user-tenant/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user-tenant",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "Required path parameter"
+                }
+              ],
+              "query": [
+                {
+                  "key": "includeArchived",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: AssignTenantController.getUserTenantMappings() — src/userTenantMapping/user-tenant-mapping.controller.ts:74\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /user/v1/user-tenant/status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user-tenant/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user-tenant",
+                "status"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "tenantId",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Handler: AssignTenantController.updateAssignTenantStatus() — src/userTenantMapping/user-tenant-mapping.controller.ts:102\nAuth: Keycloak JWT (Bearer).\nNo example payload is included: request examples must be taken from code or approved samples. Response body needs verification.\nBody DTO: UpdateAssignTenantStatusDto — see api/reference/user-microservice/userTenantMapping.md",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
