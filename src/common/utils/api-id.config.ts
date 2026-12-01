@@ -30,7 +30,7 @@ export const APIID = {
   USER_DELETE: "api.user.delete",
   USER_ANONYMIZE: "api.user.anonymize",
   USER_BULK_IMPORT: "api.user.bulkImport",
-
+USER_RESEND_WELCOME: "api.user.resend.welcome",
   // Referral Management APIs
   REFERRAL_CREATE: "api.referral.create",
   REFERRAL_GET: "api.referral.get",

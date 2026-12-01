@@ -311,6 +311,25 @@ export class UserController {
       .buildUserAdapter()
       .deleteUserById(userId, response);
   }
+   // Task 30: re-sends the welcome email. No body. Admin roles only (middleware ROLE_CHECK).
+  // 200 success envelope; 400 when the user has no email (params.field = 'email');
+  // 404 when the user does not exist; 500 when the notification service fails.
+  @UseFilters(new AllExceptionsFilter(APIID.USER_RESEND_WELCOME))
+  @Post('resend-welcome/:userId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBasicAuth('access-token')
+  @ApiOkResponse({ description: API_RESPONSES.WELCOME_EMAIL_SENT })
+  @ApiBadRequestResponse({ description: API_RESPONSES.WELCOME_EMAIL_NO_EMAIL })
+  @ApiNotFoundResponse({ description: API_RESPONSES.USER_NOT_FOUND })
+  public async resendWelcomeEmail(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Res() response: Response
+  ) {
+    return await this.userAdapter
+      .buildUserAdapter()
+      .resendWelcomeEmail(userId, response);
+  }
+
   // GDPR-style anonymize: overwrites email/username/firstName/lastName/dob/gender/mobile/country/status
   // in Postgres + Keycloak (email/username/firstName/lastName, disables the account, and invalidates
   // its sessions/refresh tokens) + Elasticsearch. Accepts multiple emails.
