@@ -1780,6 +1780,11 @@ export class FieldsService {
 
     for (const [fieldName, fieldValues] of Object.entries(stateDistBlockData)) {
       const values = Array.isArray(fieldValues) ? fieldValues : [fieldValues];
+      // Temporary: identify which custom field drives the heavy FieldValues && ARRAY query
+      LoggerUtil.log(
+        `Custom field filter query: context=${context} field=${fieldName} valueCount=${values.length}`,
+        "FieldsService.filterUserUsingCustomFields"
+      );
       const valuePlaceholders = values.map(() => `$${paramIndex++}`);
       queryParams.push(...values);
       queryParams.push(fieldName, context);
