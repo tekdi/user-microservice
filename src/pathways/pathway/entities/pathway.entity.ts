@@ -18,9 +18,18 @@ export enum PathwayType {
 @Index(["display_order"])
 @Index(["type"])
 @Index(["type", "subtype"])
+@Index(["tenantId", "is_active"])
 export class Pathway {
   @PrimaryGeneratedColumn("uuid")
   id: string;
+
+  /**
+   * The tenant that owns the pathway (sql/029_pathway_tenant.up.sql). Every read and write is scoped to the
+   * request's tenantid header, so tenants sharing this service never see or change each other's pathways.
+   * NULL only for rows the backfill could not place; no tenant sees those.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  tenantId: string | null;
 
   @Column({ type: "varchar", length: 50, unique: true, nullable: false })
   key: string;
