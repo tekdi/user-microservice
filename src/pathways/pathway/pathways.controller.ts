@@ -275,7 +275,7 @@ export class PathwaysController {
       throw new BadRequestException(API_RESPONSES.TENANTID_VALIDATION);
     }
     const userId = request.user?.userId || null;
-    return this.pathwaysService.create(createPathwayDto, userId, response);
+    return this.pathwaysService.create(createPathwayDto, userId, tenantId, response);
   }
 
   /**
@@ -300,7 +300,7 @@ export class PathwaysController {
     if (!tenantId || !isUUID(tenantId)) {
       throw new BadRequestException(API_RESPONSES.TENANTID_VALIDATION);
     }
-    return this.pathwaysService.updateOrderStructure(bulkUpdateOrderDto, response);
+    return this.pathwaysService.updateOrderStructure(bulkUpdateOrderDto, tenantId, response);
   }
 
   @Post("list")
@@ -435,7 +435,7 @@ export class PathwaysController {
     if (!tenantId || !isUUID(tenantId)) {
       throw new BadRequestException(API_RESPONSES.TENANTID_VALIDATION);
     }
-    return this.pathwaysService.findOne(id, response);
+    return this.pathwaysService.findOne(id, tenantId, response);
   }
 
   @Patch("update/:id")
@@ -491,7 +491,7 @@ export class PathwaysController {
       throw new BadRequestException(API_RESPONSES.TENANTID_VALIDATION);
     }
     const userId = request.user?.userId || null;
-    return this.pathwaysService.update(id, updatePathwayDto, userId, response);
+    return this.pathwaysService.update(id, updatePathwayDto, userId, tenantId, response);
   }
 
   /**
@@ -574,6 +574,7 @@ export class PathwaysController {
     }
     return this.pathwaysService.listPathwayUsers(
       listPathwayUsersDto,
+      tenantId,
       response,
       adminUserId
     );

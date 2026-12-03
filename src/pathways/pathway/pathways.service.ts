@@ -300,6 +300,7 @@ export class PathwaysService {
    * treated as open-ended (no lower/upper bound).
    */
   private async hasSubtypeWindowConflict(
+    tenantId: string,
     subtype: string,
     openingDate: string | Date | null | undefined,
     closingDate: string | Date | null | undefined,
@@ -307,7 +308,8 @@ export class PathwaysService {
   ): Promise<boolean> {
     const conflict = await this.pathwayRepository
       .createQueryBuilder("pathway")
-      .where("pathway.type = :swcType", { swcType: PathwayType.VOLUNTEER })
+      .where('pathway."tenantId" = :swcTenantId', { swcTenantId: tenantId })
+      .andWhere("pathway.type = :swcType", { swcType: PathwayType.VOLUNTEER })
       .andWhere("pathway.subtype = :swcSubtype", { swcSubtype: subtype })
       .andWhere("pathway.is_active = true")
       .andWhere(
@@ -337,19 +339,21 @@ export class PathwaysService {
   async create(
     createPathwayDto: CreatePathwayDto,
     userId: string | null,
+    tenantId: string,
     response: Response
   ): Promise<Response> {
     const apiId = APIID.PATHWAY_CREATE;
     try {
-      // Auto-generate key from name if not provided
+      // Auto-generate key from name if not provided (keys stay unique across tenants: the column is unique)
       let key = createPathwayDto.key;
       if (!key) {
         key = await this.generateUniqueKey(createPathwayDto.name);
       }
 
-      // Check if an active pathway with same name (case-insensitive) already exists
+      // Check if an active pathway with same name (case-insensitive) already exists in this tenant
       const activePathwayWithName = await this.pathwayRepository.findOne({
         where: {
+          tenantId,
           name: ILike(createPathwayDto.name),
           is_active: true,
         },
@@ -407,6 +411,7 @@ export class PathwaysService {
         (createPathwayDto.is_active ?? true)
       ) {
         const hasConflict = await this.hasSubtypeWindowConflict(
+          tenantId,
           createPathwayDto.subtype,
           createPathwayDto.application_opening_date,
           createPathwayDto.application_closing_date
@@ -429,10 +434,11 @@ export class PathwaysService {
         try {
           let displayOrder = createPathwayDto.display_order;
 
-          // Fetch current max display_order for auto-increment or conflict resolution
+          // Fetch the tenant's current max display_order for auto-increment or conflict resolution
           const maxOrderResult = await this.pathwayRepository
             .createQueryBuilder('pathway')
             .select('MAX(pathway.display_order)', 'max')
+            .where('pathway."tenantId" = :tenantId', { tenantId })
             .getRawOne();
           const maxOrder = Number(maxOrderResult?.max || 0);
 
@@ -446,7 +452,7 @@ export class PathwaysService {
           } else {
             // If a specific order is requested (> 0), check if it's already taken
             const orderConflict = await this.pathwayRepository.findOne({
-              where: { display_order: displayOrder },
+              where: { tenantId, display_order: displayOrder },
               select: ['id'],
             });
 
@@ -502,6 +508,7 @@ export class PathwaysService {
             application_opening_date: isVolunteer ? (createPathwayDto.application_opening_date ?? null) : null,
             application_closing_date: isVolunteer ? (createPathwayDto.application_closing_date ?? null) : null,
             notification_date: createPathwayDto.notification_date ?? null,
+            tenantId,
             created_by: userId,
             updated_by: userId,
           };
@@ -630,6 +637,8 @@ export class PathwaysService {
     const offset = listPathwayDto.offset ?? 0;
     const filters = (listPathwayDto as any).filters || {};
     const cacheKeyObject = {
+      // v2: lists are scoped to the tenant; lists cached before that (every tenant's paths) are not reused
+      v: 2,
       tenantId,
       organisationId,
       filters: Object.keys(filters).sort().reduce((acc: any, k) => {
@@ -773,6 +782,9 @@ export class PathwaysService {
         // Use QueryBuilder for ILIKE queries (optimized for text search)
         const queryBuilder = this.pathwayRepository.createQueryBuilder("pathway");
 
+        // Only the request tenant's pathways
+        queryBuilder.where('pathway."tenantId" = :tenantId', { tenantId });
+
         // Apply filters
         if (filters.id) {
           queryBuilder.andWhere("pathway.id = :id", { id: filters.id });
@@ -818,8 +830,8 @@ export class PathwaysService {
         // Execute query
         [items, totalCount] = await queryBuilder.getManyAndCount();
       } else {
-        // Use findAndCount for simple filters (more efficient when no text search)
-        const whereCondition: any = {};
+        // Use findAndCount for simple filters (more efficient when no text search); only the request tenant's pathways
+        const whereCondition: any = { tenantId };
         if (filters.id) {
           whereCondition.id = filters.id;
         }
@@ -990,7 +1002,7 @@ export class PathwaysService {
    * Get pathway by ID
    * Optimized: Single query with proper error handling
    */
-  async findOne(id: string, response: Response): Promise<Response> {
+  async findOne(id: string, tenantId: string, response: Response): Promise<Response> {
     const apiId = APIID.PATHWAY_GET;
     try {
       // Validate UUID format
@@ -1006,9 +1018,9 @@ export class PathwaysService {
         );
       }
 
-      // Single query to fetch pathway
+      // Single query to fetch pathway (another tenant's pathway is not found)
       const pathway = await this.pathwayRepository.findOne({
-        where: { id },
+        where: { id, tenantId },
       });
 
       if (!pathway) {
@@ -1078,6 +1090,7 @@ export class PathwaysService {
     id: string,
     updatePathwayDto: UpdatePathwayDto,
     userId: string | null,
+    tenantId: string,
     response: Response
   ): Promise<Response> {
     const apiId = APIID.PATHWAY_UPDATE;
@@ -1095,9 +1108,9 @@ export class PathwaysService {
         );
       }
 
-      // Check if pathway exists and get existing image_url for deletion
+      // Check if pathway exists in this tenant and get existing image_url for deletion
       const existingPathway = await this.pathwayRepository.findOne({
-        where: { id },
+        where: { id, tenantId },
       });
 
       if (!existingPathway) {
@@ -1155,6 +1168,7 @@ export class PathwaysService {
         // Check if an active pathway with same name (case-insensitive) already exists, excluding current pathway
         const activePathwayWithName = await this.pathwayRepository.findOne({
           where: {
+            tenantId,
             name: ILike(updatePathwayDto.name),
             is_active: true,
             id: Not(id),
@@ -1223,6 +1237,7 @@ export class PathwaysService {
         const effectiveIsActive = updatePathwayDto.is_active ?? existingPathway.is_active;
         if (effectiveSubtype && effectiveIsActive) {
           const hasConflict = await this.hasSubtypeWindowConflict(
+            tenantId,
             effectiveSubtype,
             openingDate,
             closingDate,
@@ -1284,7 +1299,7 @@ export class PathwaysService {
       // This is more efficient than findOne + save as it performs a direct UPDATE query
       // updated_at is automatically updated by UpdateDateColumn decorator
       const updateResult = await this.pathwayRepository.update(
-        { id },
+        { id, tenantId },
         updateData
       );
 
@@ -1300,7 +1315,7 @@ export class PathwaysService {
 
       // Fetch updated pathway for response
       const updatedPathway = await this.pathwayRepository.findOne({
-        where: { id },
+        where: { id, tenantId },
       });
 
       if (!updatedPathway) {
@@ -1433,7 +1448,7 @@ export class PathwaysService {
 
       // 2. Validate target pathway existence and active status (fetch type + volunteer config)
       const pathway = await this.pathwayRepository.findOne({
-        where: { id: pathwayId, is_active: true },
+        where: { id: pathwayId, tenantId, is_active: true },
         select: ['id', 'type', 'allow_multiple_active', 'subtype', 'volunteer_valid_until', 'key'],
       });
 
@@ -1844,6 +1859,7 @@ export class PathwaysService {
    */
   async updateOrderStructure(
     bulkUpdateOrderDto: BulkUpdateOrderDto,
+    tenantId: string,
     response: Response
   ): Promise<Response> {
     const apiId = APIID.PATHWAY_ORDER_STRUCTURE;
@@ -1874,9 +1890,24 @@ export class PathwaysService {
         );
       }
 
-      // 2. External Validation: Check for conflicts with pathways NOT in the payload using a single batch query
+      // Every pathway in the payload must belong to the request tenant
+      const ownPathways = await this.pathwayRepository.count({
+        where: { id: In(Array.from(payloadIds)), tenantId },
+      });
+      if (ownPathways !== payloadIds.size) {
+        return APIResponse.error(
+          response,
+          apiId,
+          API_RESPONSES.NOT_FOUND,
+          API_RESPONSES.PATHWAY_NOT_FOUND,
+          HttpStatus.NOT_FOUND
+        );
+      }
+
+      // 2. External Validation: Check for conflicts with the tenant's pathways NOT in the payload using a single batch query
       const externalConflicts = await this.pathwayRepository.find({
         where: {
+          tenantId,
           display_order: In(Array.from(payloadOrders)),
           id: Not(In(Array.from(payloadIds))),
         },
@@ -1897,7 +1928,7 @@ export class PathwaysService {
       // 3. Process updates sequentially
       for (const orderItem of orders) {
         await this.pathwayRepository.update(
-          { id: orderItem.id },
+          { id: orderItem.id, tenantId },
           {
             display_order: orderItem.order,
             updated_at: new Date(),
@@ -1944,12 +1975,14 @@ export class PathwaysService {
    */
   async listPathwayUsers(
     dto: ListPathwayUsersDto,
+    tenantId: string,
     response: Response,
     adminUserId?: string
   ): Promise<Response> {
     const apiId = APIID.PATHWAY_USER_LIST;
     try {
-      const { pathwayIds, limit, offset, filters, sort } = dto;
+      const { pathwayIds: requestedIds, limit, offset, filters, sort } = dto;
+      let pathwayIds = requestedIds;
 
       // Validate UUID format
       const uuidRegex =
@@ -1972,6 +2005,7 @@ export class PathwaysService {
         .createQueryBuilder('pathway')
         .select('pathway.id', 'id')
         .where('pathway.id IN (:...pathwayIds)', { pathwayIds })
+        .andWhere('pathway."tenantId" = :tenantId', { tenantId })
         .getRawMany<{ id: string }>();
       if (!existingPathways.length) {
         return APIResponse.error(
@@ -1982,6 +2016,8 @@ export class PathwaysService {
           HttpStatus.NOT_FOUND
         );
       }
+      // Users are listed only for the request tenant's pathways
+      pathwayIds = existingPathways.map((p) => p.id);
 
       // Aspire Leaders country rule: the caller's own scope (Regional Admin)
       // intersected with their optional Country dropdown. Resolved before the
@@ -2197,7 +2233,7 @@ export class PathwaysService {
     const apiId = APIID.PATHWAY_GET;
     try {
       const pathway = await this.pathwayRepository.findOne({
-        where: { id: pathwayId, is_active: true },
+        where: { id: pathwayId, tenantId, is_active: true },
         select: ['id', 'type'],
       });
 
