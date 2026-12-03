@@ -12,6 +12,7 @@ import { MemoryCacheVersionStore } from "./stores/memory-version-store";
 import { RedisCacheVersionStore } from "./stores/redis-version-store";
 import { CacheMetrics } from "./cache.metrics";
 import { CacheHealthIndicator } from "./cache-health.indicator";
+import { SessionRevocationService } from "./session-revocation.service";
 
 const CONTEXT = "CacheModule";
 
@@ -63,8 +64,9 @@ const CONTEXT = "CacheModule";
     CacheMetrics,
     CacheService,
     CacheHealthIndicator,
+    SessionRevocationService,
   ],
-  exports: [CacheService, CacheMetrics, CacheHealthIndicator],
+  exports: [CacheService, CacheMetrics, CacheHealthIndicator, SessionRevocationService],
 })
 export class CacheModule implements OnModuleInit, OnApplicationShutdown {
   constructor(
