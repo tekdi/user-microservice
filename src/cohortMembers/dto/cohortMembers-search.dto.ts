@@ -10,6 +10,7 @@ import {
   IsString,
   ValidateNested,
   IsUUID,
+  IsIn,
 } from "class-validator";
 
 enum SortDirection {
@@ -120,6 +121,15 @@ export class CohortMembersSearchDto {
   get sortDirection(): string | undefined {
     return this.sort ? this.sort[1] : undefined;
   }
+
+  @ApiPropertyOptional({
+    description:
+      'Send "false" to skip fetching each member\'s custom fields (much faster). Defaults to "true".',
+    example: "true",
+  })
+  @IsOptional()
+  @IsIn(["true", "false"])
+  fieldShowHide?: string;
 
   constructor(partial: Partial<CohortMembersSearchDto>) {
     Object.assign(this, partial);
