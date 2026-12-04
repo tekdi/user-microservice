@@ -28,8 +28,8 @@ export const ORGANISATION_CODE_PATTERN = /^[A-Za-z0-9]{1,10}$/;
 export const ORGANISATION_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 &.,'()-]*$/;
 /** Letters, digits, spaces and . - ( ) ' (branch names such as "PATNA (URBAN)"). */
 export const BRANCH_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 .'()-]*$/;
-/** Letters, digits and hyphens, up to 20, starting with a letter or digit. Stored upper-case. */
-export const BRANCH_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;
+/** Letters, digits, hyphens and underscores, up to 20, starting with a letter or digit. Stored upper-case. */
+export const BRANCH_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$/;
 
 export const MASTER_LIST_DEFAULT_LIMIT = 20;
 export const MASTER_LIST_MAX_LIMIT = 500;
@@ -145,11 +145,11 @@ export class CreateBranchDto {
   })
   name: string;
 
-  @ApiProperty({ example: 'BR-PAT01', description: 'Letters, digits and hyphens, up to 20. Never changes after create' })
+  @ApiProperty({ example: 'BR-PAT01', description: 'Letters, digits, hyphens and underscores, up to 20. Never changes after create' })
   @IsString()
   @Transform(trim)
   @Matches(BRANCH_CODE_PATTERN, {
-    message: 'code must be 1 to 20 letters, digits or hyphens',
+    message: 'code must be 1 to 20 letters, digits, hyphens or underscores',
   })
   code: string;
 }
