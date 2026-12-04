@@ -84,13 +84,19 @@ export class AuthController {
 
   @UseFilters(new AllExceptionsFilter(APIID.LOGOUT))
   @Post("/logout")
+  @UseGuards(JwtAuthGuard)
+  @ApiBasicAuth("access-token")
   @UsePipes(ValidationPipe)
   @HttpCode(HttpStatus.OK)
   @ApiBody({ type: LogoutRequestBody })
-  async logout(@Body() body: LogoutRequestBody, @Res() response: Response) {
+  async logout(
+    @Body() body: LogoutRequestBody,
+    @Req() request,
+    @Res() response: Response
+  ) {
     const { refresh_token: refreshToken } = body;
 
-    await this.authService.logout(refreshToken, response);
+    await this.authService.logout(refreshToken, request.user, response);
   }
 
   @UseFilters(new AllExceptionsFilter(APIID.AUTH_PUBLIC_KEY))
