@@ -10,7 +10,7 @@ Copy `branches-template.csv` and replace the sample rows with your own. Keep the
 |---|---|
 | `state` | State name as it appears in Branch Management, e.g. `Bihar` |
 | `district` | District name in that state, e.g. `Araria` |
-| `branch_code` | 1–20 letters, digits or hyphens, unique for Swadhaar, e.g. `BR-ARA01`. Saved in capitals. It can't be changed later. |
+| `branch_code` | 1–20 letters, digits, hyphens or underscores, unique for Swadhaar, e.g. `BR-ARA01`. Saved in capitals. It can't be changed later. |
 | `branch_name` | Letters, digits, spaces and `. ' ( ) -`, up to 100 characters. It must be unique within its district. |
 
 Spelling of state and district must match the master list; case and extra spaces don't matter.

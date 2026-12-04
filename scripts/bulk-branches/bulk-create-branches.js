@@ -31,7 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;
+const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$/;
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 .'()-]*$/;
 const NAME_MAX = 100;
 const COLUMNS = ['state', 'district', 'branch_code', 'branch_name'];
@@ -179,7 +179,7 @@ function readRows(file) {
     if (!row.state) problems.push('state is empty');
     if (!row.district) problems.push('district is empty');
     if (!row.code) problems.push('branch_code is empty');
-    else if (!CODE_PATTERN.test(row.code)) problems.push('branch_code must be 1-20 letters, digits or hyphens');
+    else if (!CODE_PATTERN.test(row.code)) problems.push('branch_code must be 1-20 letters, digits, hyphens or underscores');
     if (!row.name) problems.push('branch_name is empty');
     else if (row.name.length > NAME_MAX) problems.push(`branch_name is longer than ${NAME_MAX} characters`);
     else if (!NAME_PATTERN.test(row.name)) problems.push("branch_name may use letters, digits, spaces and . ' ( ) -");
