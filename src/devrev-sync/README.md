@@ -84,6 +84,7 @@ Inactive. `is_current` is true only for an ACTIVE row with `is_active`.
 | --- | --- | --- |
 | `DEVREV_SYNC_ENABLED` | `false` | Master switch |
 | `DEVREV_SYNC_DRY_RUN` | `false` | Log request bodies instead of calling DevRev, with every personal field masked. Rows get status `DRY_RUN`; no DevRev IDs are stored |
+| `DEVREV_SYNC_DEBUG_HTTP` | `false` | Testing only: log every real DevRev call in full (URL, headers with the token masked, unmasked body, response status/headers/body) plus a curl line to replay it. Bodies contain personal data, so keep it off in production |
 | `DEVREV_SYNC_REV_USERS` | `true` | Switch for Rev User writes. When off, children still look up (or create) the Rev User for `rev_user` |
 | `DEVREV_SYNC_ASPIRE_COHORT` | `true` | Switch for `aspire_cohort` |
 | `DEVREV_SYNC_ALP_ENROLLMENT` | `true` | Switch for `alp_enrollment` |
