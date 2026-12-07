@@ -52,6 +52,12 @@ import { requestContext } from "@utils/request-context";
 
 import { OtpSendDTO } from "./dto/otpSend.dto";
 import { OtpVerifyDTO } from "./dto/otpVerify.dto";
+import {
+  SIGNUP_TOKEN_HEADER,
+  checkSignupToken,
+  deriveSignupTokenSecret,
+  issueSignupToken,
+} from "./utils/signup-token.util";
 import { SendPasswordResetOTPDto } from "./dto/passwordReset.dto";
 import { ActionType, UserUpdateDTO } from "./dto/user-update.dto";
 import { randomInt } from 'crypto';
@@ -89,6 +95,10 @@ export class UserService {
   private readonly staticOtp: string;
   private readonly dataSource: DataSource;
   private readonly msg91TemplateKey: string;
+  // Learner self-signup: proof of OTP verification required by create
+  private readonly signupOtpRequired: boolean;
+  private readonly signupTokenExpiresIn: string;
+  private readonly signupTokenSecret: string;
 
   constructor(
     // private axiosInstance: AxiosInstance,
@@ -136,6 +146,13 @@ export class UserService {
     this.staticOtp = this.configService.get<string>('STATIC_OTP') || '1234';
     this.msg91TemplateKey = this.configService.get<string>('MSG91_TEMPLATE_KEY');
     this.dataSource = dataSource; // Store dataSource in class property
+    this.signupOtpRequired =
+      this.configService.get<string>("SIGNUP_OTP_REQUIRED") === "true";
+    this.signupTokenExpiresIn =
+      this.configService.get<string>("SIGNUP_TOKEN_EXPIRES_IN") || "30m";
+    this.signupTokenSecret = this.jwt_secret
+      ? deriveSignupTokenSecret(this.jwt_secret)
+      : undefined;
   }
 
   private emitAuditSafely(event: any): void {
@@ -1914,6 +1931,30 @@ export class UserService {
         );
       }
 
+      // Learner self-registration has no account yet, so no access token.
+      // When SIGNUP_OTP_REQUIRED is on, it must instead carry the signup token
+      // issued by verify-otp for this same mobile number. A caller with a valid
+      // access token (e.g. an admin creating a learner) is exempt.
+      if (!hasNonLearnerRole && this.signupOtpRequired) {
+        const signupError = await this.checkLearnerSelfSignup(
+          request,
+          userCreateDto.mobile
+        );
+        if (signupError) {
+          LoggerUtil.warn(
+            `Learner self-registration rejected for ${userContext.username}: ${signupError}`,
+            apiId
+          );
+          return APIResponse.error(
+            response,
+            apiId,
+            "UNAUTHORIZED",
+            signupError,
+            HttpStatus.UNAUTHORIZED
+          );
+        }
+      }
+
       if (userCreateDto.automaticMember?.value === true && userCreateDto.tenantCohortRoleMapping?.[0]?.cohortIds?.length > 0) {
         LoggerUtil.error(
           `Invalid operation for ${userContext.username}: Cannot assign automatic member with cohort`,
@@ -3262,6 +3303,66 @@ export class UserService {
       );
     }
   }
+  /**
+   * Returns null when a learner create may proceed, or the rejection message.
+   * Allowed: an access token of a caller who holds an active non-learner role
+   * (staff/admin creating a learner), or a valid signup token from verify-otp
+   * whose mobile matches the one being registered. A learner's own access token
+   * is not enough: otherwise any registered learner could create accounts for
+   * any mobile without OTP.
+   */
+  private async checkLearnerSelfSignup(
+    request: any,
+    mobile: string
+  ): Promise<string | null> {
+    const authHeader: string | undefined = request?.headers?.authorization;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      let callerId: string | undefined;
+      try {
+        const payload: any = jwtVerify(
+          authHeader.slice(7),
+          this.configService.get<string>("KEYCLOAK_REALM_RSA_PUBLIC_KEY")
+        );
+        callerId = payload?.sub;
+      } catch {
+        // not a valid access token: fall through to the signup token check
+      }
+      if (callerId && (await this.hasActiveNonLearnerRole(callerId))) {
+        return null;
+      }
+    }
+    if (!this.signupTokenSecret) {
+      return API_RESPONSES.SIGNUP_TOKEN_INVALID;
+    }
+    const result = checkSignupToken(
+      request?.headers?.[SIGNUP_TOKEN_HEADER],
+      this.formatMobileNumber(mobile),
+      this.signupTokenSecret
+    );
+    if (result.ok === true) return null;
+    switch (result.reason) {
+      case "missing":
+        return API_RESPONSES.SIGNUP_TOKEN_REQUIRED;
+      case "expired":
+        return API_RESPONSES.SIGNUP_TOKEN_EXPIRED;
+      case "mobile_mismatch":
+        return API_RESPONSES.SIGNUP_TOKEN_MOBILE_MISMATCH;
+      default:
+        return API_RESPONSES.SIGNUP_TOKEN_INVALID;
+    }
+  }
+
+  private async hasActiveNonLearnerRole(userId: string): Promise<boolean> {
+    const count = await this.userRoleMappingRepository
+      .createQueryBuilder("urm")
+      .innerJoin(Role, "r", "r.roleId = urm.roleId")
+      .where("urm.userId = :userId", { userId })
+      .andWhere("urm.status = :status", { status: "active" })
+      .andWhere("LOWER(r.code) <> :learner", { learner: "learner" })
+      .getCount();
+    return count > 0;
+  }
+
   private formatMobileNumber(mobile: string): string {
     return `+91${mobile}`;
   }
@@ -3468,6 +3569,14 @@ export class UserService {
         const responseData = { success: true };
         if (reason === 'forgot' && resetToken) {
           responseData['token'] = resetToken;
+        }
+        // For signup, return proof of verification for POST /user/create
+        if (reason === 'signup' && this.signupTokenSecret) {
+          responseData['signupToken'] = issueSignupToken(
+            identifier,
+            this.signupTokenSecret,
+            this.signupTokenExpiresIn
+          );
         }
 
         return APIResponse.success(
