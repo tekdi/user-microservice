@@ -26,6 +26,12 @@ export class DevRevSyncConfig {
    * waits and is retried instead.
    */
   readonly createParents: boolean;
+  /**
+   * Testing only: log every DevRev request and response in full (URL,
+   * headers with the token masked, body, response body). Bodies include
+   * personal data, so keep this off outside test environments.
+   */
+  readonly debugHttp: boolean;
 
   readonly baseUrl: string;
   readonly token: string;
@@ -71,6 +77,7 @@ export class DevRevSyncConfig {
     this.syncAlpEnrollment = flag("DEVREV_SYNC_ALP_ENROLLMENT", true);
     this.syncElpPathway = flag("DEVREV_SYNC_ELP_PATHWAY", true);
     this.createParents = flag("DEVREV_SYNC_CREATE_PARENTS", true);
+    this.debugHttp = flag("DEVREV_SYNC_DEBUG_HTTP", false);
 
     this.baseUrl = get("DEVREV_BASE_URL", "https://api.devrev.ai").replace(
       /\/+$/,

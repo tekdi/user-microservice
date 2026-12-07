@@ -151,6 +151,13 @@ export function describeRequest(body: Record<string, any>): string {
   return parts.join(" ");
 }
 
+/** A token shown only by its ends and length, enough to tell two apart. */
+export function maskToken(token: string): string {
+  if (!token) return "<empty>";
+  if (token.length <= 20) return `<${token.length} chars>`;
+  return `${token.slice(0, 12)}...${token.slice(-6)} (${token.length} chars)`;
+}
+
 @Injectable()
 export class DevRevClient {
   private readonly logger = new Logger("DevRevSync");
@@ -180,19 +187,21 @@ export class DevRevClient {
         `POST /${endpoint} calling${summary ? ` ${summary}` : ""}` +
           (attempt > 1 ? ` (attempt ${attempt})` : "")
       );
+      const url = `${this.config.baseUrl}/${endpoint}`;
+      const headers = {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${this.config.token}`,
+      };
+      if (this.config.debugHttp) this.logRequest(url, headers, body);
       try {
-        const response = await axios.post(
-          `${this.config.baseUrl}/${endpoint}`,
-          body,
-          {
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-              Authorization: `Bearer ${this.config.token}`,
-            },
-            timeout: this.config.requestTimeoutMs,
-          }
-        );
+        const response = await axios.post(url, body, {
+          headers,
+          timeout: this.config.requestTimeoutMs,
+        });
+        if (this.config.debugHttp) {
+          this.logResponse(endpoint, response.status, response.headers, response.data);
+        }
         const outcome = endpoint.endsWith(".list")
           ? ` found=${firstArray(response.data).length}`
           : idOf(response.data)
@@ -206,6 +215,15 @@ export class DevRevClient {
         );
         return response.data as T;
       } catch (error) {
+        if (this.config.debugHttp) {
+          const res = (error as AxiosError).response;
+          this.logResponse(
+            endpoint,
+            res?.status ?? `network error ${(error as AxiosError).code ?? ""}`,
+            res?.headers,
+            res?.data
+          );
+        }
         lastError = this.classify(endpoint, error as AxiosError);
         if (
           !lastError.retryable ||
@@ -232,6 +250,41 @@ export class DevRevClient {
       }
     }
     throw lastError;
+  }
+
+  /** Debug only: the whole request, token masked, plus a curl to replay it. */
+  private logRequest(
+    url: string,
+    headers: Record<string, string>,
+    body: Record<string, any>
+  ): void {
+    const json = JSON.stringify(body);
+    const shown = {
+      ...headers,
+      Authorization: `Bearer ${maskToken(this.config.token)}`,
+    };
+    this.logger.log(
+      `[http] >>> POST ${url}\n` +
+        `headers: ${JSON.stringify(shown)}\n` +
+        `body: ${json}\n` +
+        `curl: curl -sS -X POST '${url}' ` +
+        `-H "Authorization: Bearer $\{DEVREV_API_TOKEN:-$DEVREV_TOKEN}" ` +
+        `-H 'Content-Type: application/json' -d '${json.replace(/'/g, "'\\''")}'`
+    );
+  }
+
+  /** Debug only: status, headers and body of a DevRev response. */
+  private logResponse(
+    endpoint: string,
+    status: number | string,
+    headers: any,
+    data: any
+  ): void {
+    this.logger.log(
+      `[http] <<< POST /${endpoint} ${status}\n` +
+        `headers: ${JSON.stringify(headers ?? {})}\n` +
+        `body: ${typeof data === "string" ? data : JSON.stringify(data)}`
+    );
   }
 
   protected sleep(ms: number): Promise<void> {
