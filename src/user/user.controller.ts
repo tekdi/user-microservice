@@ -140,6 +140,12 @@ export class UserController {
       "Bearer access token — REQUIRED when registering a user with a non-learner role. Omit for learner self-registration.",
     required: false,
   })
+  @ApiHeader({
+    name: "x-signup-token",
+    description:
+      "signupToken returned by POST /user/verify-otp (reason: signup). REQUIRED for learner self-registration (no access token) when SIGNUP_OTP_REQUIRED=true; its mobile must match the body's mobile.",
+    required: false,
+  })
   async createUser(
     @Headers() headers,
     @Req() request: Request,
