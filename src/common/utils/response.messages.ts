@@ -136,6 +136,13 @@ export const API_RESPONSES = {
   USER_CREATE_SUCCESSFULLY: `User created successfully`,
   USER_CREATE_IN_DB: "User created in user table successfully",
   USER_CREATE_FAILED: "User creation failed",
+  USER_CREATE_ROLE_REQUIRED:
+    "tenantCohortRoleMapping with a valid tenantId and roleId is required.",
+  USER_CREATE_ROLE_NOT_FOUND: "One or more roles do not exist for the given tenant.",
+  USER_CREATE_ADMIN_ROLE_FORBIDDEN:
+    "This API does not have privilege to create admin roles. Only student role is allowed.",
+  USER_ADMIN_CREATE_STUDENT_ROLE_FORBIDDEN:
+    "This API can only create admin roles. Student role creation is not allowed.",
   USER_CREATE_FAILED_WITH_ERROR: (error) =>
     `User creation failed with error: ${error}`,
   USER_CREATE_FAILED_WITH_ERROR_AND_EMAIL: (error, email) =>
@@ -337,4 +344,27 @@ export const API_RESPONSES = {
     "fromCohortId and toCohortId must be different.",
   COHORT_MEMBER_MOVE_SOURCE_NOT_FOUND: (userId, cohortId) =>
     `User '${userId}' is not a member of cohort '${cohortId}' for this academic year.`,
+  // Aspire Connect Messages
+  CONNECT_ME_SUCCESS: "Connect membership fetched successfully",
+  CONNECT_OPTIONS_SUCCESS: "Connect options fetched successfully",
+  CONNECT_JOIN_SUCCESS: "Joined Aspire Connect successfully",
+  CONNECT_LIST_SUCCESS: "Members fetched successfully",
+  CONNECT_PROFILE_SUCCESS: "Member profile fetched successfully",
+  CONNECT_LINKEDIN_CLICK_SUCCESS: "LinkedIn click tracked successfully",
+  CONNECT_REPORT_CREATED: "Report submitted successfully",
+  CONNECT_REPORT_ALREADY_OPEN: "You have already reported this member. The Aspire team is reviewing it",
+  CONNECT_PROFILE_UPDATED: "Connect profile updated successfully",
+  CONNECT_LEAVE_SUCCESS: "You have left Aspire Connect",
+  CONNECT_CAREER_DOMAINS_LIST_SUCCESS: "Career domains fetched successfully",
+  CONNECT_CAREER_DOMAINS_SAVED: "Career domains saved successfully",
+  CONNECT_CAREER_DOMAIN_UPDATED: "Career domain updated successfully",
+  CONNECT_SUPPORT_OFFERINGS_LIST_SUCCESS: "Support offerings fetched successfully",
+  CONNECT_SUPPORT_OFFERINGS_SAVED: "Support offerings saved successfully",
+  CONNECT_SUPPORT_OFFERING_UPDATED: "Support offering updated successfully",
+  CONNECT_CAREER_DOMAIN_GROUPS_LIST_SUCCESS: "Career domain groups fetched successfully",
+  CONNECT_CAREER_DOMAIN_GROUPS_SAVED: "Career domain groups saved successfully",
+  CONNECT_CAREER_DOMAIN_GROUP_UPDATED: "Career domain group updated successfully",
+  CONNECT_SAFETY_REPORTS_LIST_SUCCESS: "Safety reports fetched successfully",
+  CONNECT_REPORT_ROWS_SUCCESS: "Connect report fetched successfully",
+  CONNECT_SAFETY_REPORT_UPDATED: "Safety report updated successfully",
 };
