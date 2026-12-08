@@ -330,6 +330,25 @@ export class PostgresRoleService {
           );
         }
       }
+       // sql/031: isActive is an optional filter (true = roles offered for new users, false = deactivated ones)
+      let isActive: boolean | undefined;
+      if (
+        whereClause.isActive !== undefined &&
+        whereClause.isActive !== null &&
+        whereClause.isActive !== ""
+      ) {
+        const asText = String(whereClause.isActive).toLowerCase();
+        if (!["true", "false"].includes(asText)) {
+          return APIResponse.error(
+            response,
+            APIID.ROLE_SEARCH,
+            `Please Enter valid isActive value (true or false).`,
+            "Invalid isActive value.",
+            HttpStatus.BAD_REQUEST
+          );
+        }
+        isActive = asText === "true";
+      }
       const roleTypes = this.toRoleTypeFilter(whereClause.roleType);
       if (!roleTypes) {
         return APIResponse.error(
