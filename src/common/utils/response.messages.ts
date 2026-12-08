@@ -140,6 +140,23 @@ export const API_RESPONSES = {
   ORGANISATION_LIST_SUCCESS: "Organisations fetched successfully.",
   ORGANISATION_CREATE_SUCCESS: "Organisation created successfully.",
   ORGANISATION_UPDATE_SUCCESS: "Organisation updated successfully.",
+   ROLE_NAME_EXISTS: (name: string) => `A role named ${name} already exists.`,
+  ROLE_CODE_EXISTS: (code: string) =>
+    `A role with the code ${code} already exists. Use a different name.`,
+  ROLE_CODE_INVALID: (name: string) =>
+    `A role code cannot be made from ${name}. Use a name with letters.`,
+  ROLE_ID_NOT_FOUND: "Role not found.",
+  ROLE_NOT_MANAGEABLE:
+    "Only organisation roles can be changed here. Admin and group roles (Learner, Reviewer) are fixed.",
+  ROLE_LAST_ACTIVE:
+    "This is the last active organisation role. Add or reactivate another role first.",
+  ROLE_BASELINE_MISSING:
+    "The Trainer role, whose permissions every new role copies, was not found for this tenant.",
+  ROLE_BASELINE_EMPTY:
+    "The Trainer role has no permissions to copy. Fix its permissions before adding roles.",
+  ROLE_LIST_SUCCESS: "Roles fetched successfully.",
+  ROLE_CREATE_SUCCESS: "Role created successfully.",
+  ROLE_UPDATE_SUCCESS: "Role updated successfully.",
   BRANCH_CODE_EXISTS: (code: string) => `Branch code ${code} already exists.`,
   BRANCH_NAME_EXISTS: (name: string, district: string) =>
     `Branch ${name} already exists in ${district}.`,

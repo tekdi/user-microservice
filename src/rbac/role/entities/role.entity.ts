@@ -42,6 +42,10 @@ export class Role {
   @Column({ name: "isPermissionEditable", default: true })
   isPermissionEditable: boolean;
 
+  /** sql/031: false = deactivated in Role Management (users who hold it keep it; it is not offered for new users) */
+  @Column({ name: "isActive", default: true })
+  isActive: boolean;
+
   /** Label shown in the apps; falls back to the name when empty. The code never changes with it. */
   @Column({ type: "varchar", length: 100, nullable: true })
   displayName: string | null;
