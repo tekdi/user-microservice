@@ -66,6 +66,47 @@ export class MasterListDto {
 
 export class OrganisationListDto extends MasterListDto {}
 
+export class RoleListDto extends MasterListDto {}
+
+/** Letters, digits, spaces and the punctuation real role names use, e.g. "District In-charge", "Area Manager (North)". */
+export const ROLE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 &.,'()/-]*$/;
+
+export class CreateRoleDto {
+  @ApiProperty({
+    example: 'Regional Manager',
+    description:
+      'Shown in every role dropdown. The role code is made from it (regional_manager) and never changes',
+  })
+  @IsString()
+  @Transform(trim)
+  @IsNotEmpty({ message: 'name is required' })
+  @MaxLength(100)
+  @Matches(ROLE_NAME_PATTERN, {
+    message: "name may use letters, digits, spaces and & . , ' ( ) / -",
+  })
+  name: string;
+}
+
+/** The code never changes. Deactivate with isActive=false; nothing is deleted. */
+export class UpdateRoleDto {
+  @ApiPropertyOptional({ example: 'Regional Head' })
+  @IsOptional()
+  @IsString()
+  @Transform(trim)
+  @IsNotEmpty({ message: 'name cannot be empty' })
+  @MaxLength(100)
+  @Matches(ROLE_NAME_PATTERN, {
+    message: "name may use letters, digits, spaces and & . , ' ( ) / -",
+  })
+  name?: string;
+
+  @ApiPropertyOptional({ description: 'false deactivates, true reactivates' })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  isActive?: boolean;
+}
+
 export class CreateOrganisationDto {
   @ApiProperty({ example: 'SWD01', description: 'Letters and digits, up to 10. Never changes after create' })
   @IsString()

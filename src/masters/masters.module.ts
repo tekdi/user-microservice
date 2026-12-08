@@ -3,10 +3,11 @@ import { OrganisationController } from './organisation.controller';
 import { OrganisationService } from './organisation.service';
 import { BranchController } from './branch.controller';
 import { BranchService } from './branch.service';
-
-/** Swadhaar admin portal: Org Management and Branch Management (no deletes; deactivate). */
+import { RoleMasterController } from './role.controller';
+import { RoleService } from './role.service';
+/** Swadhaar admin portal: Org, Branch and Role Management (no deletes; deactivate). */
 @Module({
-  controllers: [OrganisationController, BranchController],
-  providers: [OrganisationService, BranchService],
+  controllers: [OrganisationController, BranchController, RoleMasterController],
+  providers: [OrganisationService, BranchService, RoleService],
 })
 export class MastersModule {}
