@@ -202,7 +202,10 @@ export class UserController {
     @Body() userSearchDto: UserSearchDto
   ) {
 
-    console.log(`[USER LIST] filters received: ${JSON.stringify(userSearchDto.filters)}`, APIID.USER_LIST);
+    console.log(
+      `[USER LIST] filters received: ${JSON.stringify(userSearchDto.filters)} limit=${userSearchDto.limit ?? "none"} offset=${userSearchDto.offset ?? "none"} includeCustomFields=${userSearchDto.includeCustomFields ?? "default"} tenantId=${headers["tenantid"] ?? "none"}`,
+      APIID.USER_LIST
+    );
     const tenantId = headers["tenantid"];
     const shouldIncludeCustomFields = userSearchDto.includeCustomFields !== "false";
     return await this.userService

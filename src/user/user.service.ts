@@ -32,6 +32,7 @@ import APIResponse from "src/common/responses/response";
 import { Request, Response, query } from "express";
 import { APIID } from "src/common/utils/api-id.config";
 import { FieldsService } from "src/fields/fields.service";
+import { buildCustomFieldExists } from "src/fields/customFieldExists";
 import { CacheService } from "../cache/cache.service";
 import { hashCacheKey } from "../cache/cache-key.util";
 import { RoleService } from "src/rbac/role/role.service";
@@ -838,7 +839,6 @@ export class UserService {
 
   const queryBuilder = this.usersRepository
     .createQueryBuilder("U")
-    .leftJoin("CohortMembers", "CM", "CM.userId = U.userId")
     .leftJoin("UserRolesMapping", "UR", "UR.userId = U.userId")
     .leftJoin("UserTenantMapping", "UTM", "UTM.userId = U.userId AND UR.tenantId = UTM.tenantId" )
     .leftJoin("Roles", "R", "R.roleId = UR.roleId")
@@ -986,13 +986,16 @@ export class UserService {
 
   // --- Custom Field Filtering ---
   if (Object.keys(searchCustomFields).length > 0) {
-    const context = "USERS";
-    const customUserIds = await this.fieldsService.filterUserUsingCustomFieldsOptimized(context, searchCustomFields);
-    if (!customUserIds) return false;
-
-    queryBuilder.andWhere(`U.userId IN (:...customFieldUserIds)`, {
-      customFieldUserIds: customUserIds,
-    });
+    const { sql, params } = buildCustomFieldExists("USERS", searchCustomFields, `"U"."userId"`);
+    // Kept for the slow-query investigation: which custom field / how many values per request
+    for (const [fieldName, fieldValues] of Object.entries(searchCustomFields)) {
+      LoggerUtil.log(
+        `Custom field filter query: context=USERS field=${fieldName} valueCount=${Array.isArray(fieldValues) ? fieldValues.length : 1} mode=exists`,
+        "UserService.findAllUserDetails"
+      );
+    }
+    // No match yields zero rows, which the userDetails.length === 0 check below turns into `false`
+    queryBuilder.andWhere(sql, params);
   }
 
   if (excludeUserIdes?.length > 0) {
@@ -1002,6 +1005,8 @@ export class UserService {
   }
 
   if (excludeCohortIdes?.length > 0) {
+    // CohortMembers is only needed here; joining it always multiplied rows for every list call
+    queryBuilder.leftJoin("CohortMembers", "CM", "CM.userId = U.userId");
     queryBuilder.andWhere(`CM.cohortId NOT IN (:...excludeCohortIds)`, {
       excludeCohortIds: excludeCohortIdes,
     });
