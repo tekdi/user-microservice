@@ -39,6 +39,7 @@ import { ReferralsModule } from './referrals/referrals.module';
 import { AspireLeadersSpecificModule } from './aspire-leaders-specific/aspire-leaders-specific.module';
 import { HierarchyModule } from './hierarchy/hierarchy.module';
 import { MastersModule } from './masters/masters.module';
+import { SupportModule } from './support/support.module';
 /**
  * Main Application Module
  *
@@ -100,6 +101,7 @@ import { MastersModule } from './masters/masters.module';
     AspireLeadersSpecificModule,
     HierarchyModule,
     MastersModule, // Admin portal: Org and Branch Management
+    SupportModule, // Support sign-in (login as user), off unless SUPPORT_SIGNIN_ENABLED=true
   ],
   controllers: [AppController, HealthController],
   providers: [
