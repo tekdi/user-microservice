@@ -54,7 +54,8 @@ export class CronService {
     private readonly cacheService: CacheService
   ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  // Runs daily at 00:05 IST and processes the previous day's registrations
+  @Cron("5 0 * * *", { timeZone: "Asia/Kolkata" })
   async assignStudentsToBatches() {
     this.logger.log("Starting Navapatham student batch assignment cron job");
     LoggerUtil.log("Navapatham cron job started", this.apiId);
@@ -75,15 +76,17 @@ export class CronService {
         return;
       }
 
-      // Step 2: The job runs at midnight, so take the whole day that just ended (YYYY-MM-DD)
-      const registrationDate = format(subDays(new Date(), 1), "yyyy-MM-dd");
+      // Step 2: Take the whole previous day in IST (en-CA formats as YYYY-MM-DD)
+      const registrationDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+      }).format(subDays(new Date(), 1));
 
       // Step 3: Fetch eligible users
       const userSearchDto = {
 
         filters: {
           fromDate: registrationDate,
-          // toDate: registrationDate,
+          toDate: registrationDate,
           state: ["36"], // Telangana state ID
           tenantStatus: ["pending"],
           preferred_mode_of_learning:"remote"
