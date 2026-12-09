@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 import { UserService } from "../user/user.service";
 import { FieldsService } from "../fields/fields.service";
 import { CohortMembersService } from "../cohortMembers/cohortMembers.service";
@@ -13,7 +13,7 @@ import { UserTenantMapping } from "../userTenantMapping/entities/user-tenant-map
 import { UserTenantMappingStatus } from "../userTenantMapping/entities/user-tenant-mapping.entity";
 import { MemberStatus } from "../cohortMembers/entities/cohort-member.entity";
 import { LoggerUtil } from "src/common/logger/LoggerUtil";
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { navapathamConfig } from "./navapatham.config";
 import { KafkaService } from "../kafka/kafka.service";
 import { User } from "../user/entities/user-entity";
@@ -54,7 +54,8 @@ export class CronService {
     private readonly cacheService: CacheService
   ) {}
 
-  // @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  // Runs daily at 00:05 IST and processes the previous day's registrations
+  @Cron("5 0 * * *", { timeZone: "Asia/Kolkata" })
   async assignStudentsToBatches() {
     this.logger.log("Starting Navapatham student batch assignment cron job");
     LoggerUtil.log("Navapatham cron job started", this.apiId);
@@ -65,25 +66,30 @@ export class CronService {
       const academicYear = await this.academicYearRepository.findOne({
         where: { isActive: true, tenantId: tenantId },
       });
-      const academicYearId = academicYear.id;
+      const academicYearId = academicYear?.id;
       if (!tenantId || !academicYearId) {
-        const errorMsg =
-          "Missing required configuration: tenantId or academicYearId in navapatham.config.ts";
+        const errorMsg = !tenantId
+          ? "Missing required configuration: tenantId in navapatham.config.ts"
+          : `No active academic year found for tenant ${tenantId}`;
         this.logger.error(errorMsg);
         LoggerUtil.error(errorMsg, "", this.apiId);
         return;
       }
 
-      // Step 2: Get today's date (YYYY-MM-DD format)
-      const todayDate = format(new Date(), "yyyy-MM-dd");
+      // Step 2: Take the whole previous day in IST (en-CA formats as YYYY-MM-DD)
+      const registrationDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+      }).format(subDays(new Date(), 1));
 
       // Step 3: Fetch eligible users
       const userSearchDto = {
 
         filters: {
-          fromDate: todayDate,
+          fromDate: registrationDate,
+          toDate: registrationDate,
           state: ["36"], // Telangana state ID
           tenantStatus: ["pending"],
+          preferred_mode_of_learning:"remote"
         },
         includeCustomFields: "true",
       };
@@ -91,8 +97,10 @@ export class CronService {
       const userData = await this.userService.findAllUserDetails(
         userSearchDto,
         tenantId,
-        true
+        true,
+
       );
+
       if (!userData || !userData.getUserDetails || userData.getUserDetails.length === 0) {
         this.logger.log("No eligible users found for assignment");
         LoggerUtil.log("No eligible users found", this.apiId);
@@ -101,6 +109,8 @@ export class CronService {
 
       const users = userData.getUserDetails;
       this.logger.log(`Found ${users.length} eligible users`);
+  
+
       LoggerUtil.log(`Found ${users.length} eligible users`, this.apiId);
 
       let assignedCount = 0;
@@ -110,26 +120,6 @@ export class CronService {
       // Step 4: Process each user
       for (const user of users) {
         try {
-          // Step 4.0: Filter by preferred mode of learning — only "remote" learners
-          // Custom field: WHAT_IS_YOUR_PREFERRED_MODE_OF_LEARNING (fieldId: 7b43db0a-f4c3-4c77-919f-622509ca7add)
-          const preferredModeField = user.customFields?.find(
-            (field) =>
-              field.fieldId === "7b43db0a-f4c3-4c77-919f-622509ca7add" ||
-              field.label?.toUpperCase() === "WHAT_IS_YOUR_PREFERRED_MODE_OF_LEARNING"
-          );
-
-          const preferredModeValue =
-            preferredModeField?.selectedValues?.[0]?.value?.toString().trim().toLowerCase() ??
-            preferredModeField?.value?.toString().trim().toLowerCase();
-
-          if (preferredModeValue !== "remote") {
-            skippedCount++;
-            this.logger.log(
-              `Skipping user ${user.userId} — preferred mode of learning is "${preferredModeValue || "not set"}" (not "remote")`
-            );
-            continue;
-          }
-
           // Step 4.1: Extract user's districtId
           const districtField = user.customFields?.find(
             (field) => field.name?.toLowerCase() === "district" || field.label?.toLowerCase() === "district"
@@ -178,232 +168,168 @@ export class CronService {
             `Found ${cohortIds.length} cohort(s) for user ${user.userId} with districtId ${districtIdStr}: ${cohortIds.join(', ')}`
           );
 
-          // Step 4.1b: Extract user's blockId for batch matching
-          const blockField = user.customFields?.find(
-            (field) => field.name?.toLowerCase() === "block" || field.label?.toLowerCase() === "block"
-          );
+          // Step 4.3: Keep only the district's _Navapatham centre(s)
+          const centres = await this.cohortRepository.find({
+            where: { cohortId: In(cohortIds), tenantId: tenantId },
+          });
+          const centreIds = centres
+            .filter((centre) =>
+              centre.name?.trim().toLowerCase().endsWith("_navapatham")
+            )
+            .map((centre) => centre.cohortId);
 
-          if (!blockField || !blockField.selectedValues || blockField.selectedValues.length === 0) {
-            skippedCount++;
-            this.logger.warn(
-              `User ${user.userId} does not have block field in customFields for batch matching`
-            );
-            continue;
-          }
-
-          // Extract blockId for batch matching
-          const blockFirstValue = blockField.selectedValues[0];
-          if (!blockFirstValue || typeof blockFirstValue !== 'object' || !blockFirstValue.id) {
-            skippedCount++;
-            this.logger.warn(`User ${user.userId} has invalid block field format for batch matching`);
-            continue;
-          }
-
-          const blockIdStr = String(blockFirstValue.id).trim();
-          
-          if (!blockIdStr) {
-            skippedCount++;
-            this.logger.warn(`User ${user.userId} has empty blockId for batch matching`);
-            continue;
-          }
+          // Step 4.4: Find the district batch under that centre
+          const batches = centreIds.length
+            ? await this.cohortRepository.find({
+                where: {
+                  parentId: In(centreIds),
+                  type: "BATCH",
+                  status: "active",
+                  tenantId: tenantId,
+                },
+                order: {
+                  name: "ASC",
+                },
+              })
+            : [];
 
           let assigned = false;
 
-          // Step 4.3: Process each cohort
-          for (const cohortId of cohortIds) {
+          // Step 4.5: Assign to the batch mapped to the active academic year
+          for (const batch of batches) {
             if (assigned) break;
 
-            // Step 4.4: Find batches for this cohort
-            const batches = await this.cohortRepository.find({
-              where: {
-                parentId: cohortId,
-                type: "BATCH",
-                status: "active",
-                tenantId: tenantId,
-              },
-              order: {
-                name: "ASC",
-              },
-            });
+            try {
+              // Get CohortAcademicYear
+              const cohortAcademicYear =
+                await this.cohortAcademicYearRepository.findOne({
+                  where: {
+                    cohortId: batch.cohortId,
+                    academicYearId: academicYearId,
+                  },
+                });
 
-            if (!batches || batches.length === 0) {
-              continue;
-            }
-
-            // Step 4.5: Filter batches by metadata (parse and compare)
-            // Metadata format is always JSON object: {blockId: "881"} or {blockId: 881}
-            const matchingBatches = batches.filter((batch) => {
-              if (!batch.metadata || typeof batch.metadata !== 'object' || batch.metadata === null) {
-                return false;
+              if (!cohortAcademicYear) {
+                this.logger.warn(
+                  `No CohortAcademicYear found for batch ${batch.cohortId} and academic year ${academicYearId}`
+                );
+                continue;
               }
 
-              // Metadata is always an object with blockId key
-              const batchBlockId = (batch.metadata as any).blockId;
-              if (!batchBlockId) {
-                return false;
-              }
-
-              // Compare as strings (blockId can be number or string)
-              return String(batchBlockId).trim() === blockIdStr;
-            });
-
-            if (matchingBatches.length === 0) {
-              continue;
-            }
-
-            // Step 4.6: Find available batch and assign
-            for (const batch of matchingBatches) {
-              if (assigned) break;
-
-              try {
-                // Get CohortAcademicYear
-                const cohortAcademicYear =
-                  await this.cohortAcademicYearRepository.findOne({
-                    where: {
-                      cohortId: batch.cohortId,
-                      academicYearId: academicYearId,
-                    },
-                  });
-
-                if (!cohortAcademicYear) {
-                  this.logger.warn(
-                    `No CohortAcademicYear found for batch ${batch.cohortId} and academic year ${academicYearId}`
-                  );
-                  continue;
-                }
-
-                // Count active members
-                const memberCount =
-                  await this.cohortMembersRepository.count({
-                    where: {
-                      cohortId: batch.cohortId,
-                      cohortAcademicYearId:
-                        cohortAcademicYear.cohortAcademicYearId,
-                      status: MemberStatus.ACTIVE,
-                    },
-                  });
-
-                // Check if batch has capacity
-                if (memberCount < 100) {
-                  // Check if user is already assigned to this batch
-                  const existingMember =
-                    await this.cohortMembersRepository.findOne({
-                      where: {
-                        userId: user.userId,
-                        cohortId: batch.cohortId,
-                        cohortAcademicYearId:
-                          cohortAcademicYear.cohortAcademicYearId,
-                      },
-                    });
-
-                  if (existingMember) {
-                    this.logger.warn(
-                      `User ${user.userId} is already assigned to batch ${batch.cohortId}`
-                    );
-                    assigned = true;
-                    break;
-                  }
-
-                  // Create CohortMember
-                  const newMember = this.cohortMembersRepository.create({
+              // Check if user is already assigned to this batch
+              const existingMember =
+                await this.cohortMembersRepository.findOne({
+                  where: {
+                    userId: user.userId,
                     cohortId: batch.cohortId,
                     cohortAcademicYearId:
                       cohortAcademicYear.cohortAcademicYearId,
+                  },
+                });
+
+              if (existingMember) {
+                this.logger.warn(
+                  `User ${user.userId} is already assigned to batch ${batch.cohortId}`
+                );
+                assigned = true;
+                break;
+              }
+
+              // Create CohortMember
+              const newMember = this.cohortMembersRepository.create({
+                cohortId: batch.cohortId,
+                cohortAcademicYearId:
+                  cohortAcademicYear.cohortAcademicYearId,
+                userId: user.userId,
+                status: MemberStatus.ACTIVE,
+                statusReason: "Auto-assigned by Navapatham cron job",
+                createdBy: user.userId,
+                updatedBy: user.userId,
+              });
+
+              await this.cohortMembersRepository.save(newMember);
+
+              // Publish Kafka event for cohort member creation
+              try {
+                await this.kafkaService.publishCohortMemberEvent(
+                  'created',
+                  {
+                    cohortId: batch.cohortId,
+                    cohortMembershipId: newMember.cohortMembershipId,
                     userId: user.userId,
+                    cohortAcademicYearId: cohortAcademicYear.cohortAcademicYearId,
+                    academicYearId: academicYearId,
                     status: MemberStatus.ACTIVE,
                     statusReason: "Auto-assigned by Navapatham cron job",
                     createdBy: user.userId,
                     updatedBy: user.userId,
-                  });
-
-                  await this.cohortMembersRepository.save(newMember);
-
-                  // Publish Kafka event for cohort member creation
-                  try {
-                    await this.kafkaService.publishCohortMemberEvent(
-                      'created',
-                      {
-                        cohortId: batch.cohortId,
-                        userId: user.userId,
-                        cohortAcademicYearId: cohortAcademicYear.cohortAcademicYearId,
-                        status: MemberStatus.ACTIVE,
-                        statusReason: "Auto-assigned by Navapatham cron job",
-                        createdBy: user.userId,
-                        updatedBy: user.userId,
-                      },
-                      newMember.cohortMembershipId
-                    );
-                  } catch (kafkaError) {
-                    // Log error but don't fail the assignment
-                    this.logger.error(
-                      `Failed to publish cohort member Kafka event for user ${user.userId}: ${kafkaError.message}`
-                    );
-                  }
-
-                  // Update UserTenantMapping status
-                  await this.userTenantMappingRepository.update(
-                    {
-                      userId: user.userId,
-                      tenantId: tenantId,
-                    },
-                    {
-                      status: UserTenantMappingStatus.ACTIVE,
-                      updatedAt: new Date(),
-                    }
-                  );
-                  await this.cacheService.invalidate([
-                    `user:${user.userId}`,
-                    `usertenant:${user.userId}`,
-                    `userlist:${tenantId}`,
-                    `cohortmember:${tenantId}`,
-                  ]);
-
-                  const eventdata={
-                    userId: user.userId,
-                    tenantId: tenantId,
-                    status: UserTenantMappingStatus.ACTIVE,
-                  }
-                  // Publish Kafka event for user tenant mapping status update
-                  try {
-                    await this.userTenantMappingService.publishUserTenantMappingEvent(
-                      'updated_status',
-                      eventdata,
-                      this.apiId
-                    );
-                  } catch (kafkaError) {
-                    // Log error but don't fail the assignment
-                    this.logger.error(
-                      `Failed to publish user tenant mapping Kafka event for user ${user.userId}: ${kafkaError.message}`
-                    );
-                  }
-
-                  assigned = true;
-                  assignedCount++;
-                  this.logger.log(
-                    `Assigned user ${user.userId} to batch ${batch.cohortId} (${memberCount + 1}/100)`
-                  );
-                  break;
-                } else {
-                  // Batch is full, try next batch
-                  this.logger.debug(
-                    `Batch ${batch.cohortId} is full (${memberCount}/100), trying next batch`
-                  );
-                }
-              } catch (error) {
-                this.logger.error(
-                  `Error processing batch ${batch.cohortId} for user ${user.userId}: ${error.message}`
+                  },
+                  newMember.cohortMembershipId
                 );
-                errors.push(
-                  `User ${user.userId}, Batch ${batch.cohortId}: ${error.message}`
+              } catch (kafkaError) {
+                // Log error but don't fail the assignment
+                this.logger.error(
+                  `Failed to publish cohort member Kafka event for user ${user.userId}: ${kafkaError.message}`
                 );
               }
+
+              // Update UserTenantMapping status
+              await this.userTenantMappingRepository.update(
+                {
+                  userId: user.userId,
+                  tenantId: tenantId,
+                },
+                {
+                  status: UserTenantMappingStatus.ACTIVE,
+                  updatedAt: new Date(),
+                }
+              );
+              await this.cacheService.invalidate([
+                `user:${user.userId}`,
+                `usertenant:${user.userId}`,
+                `userlist:${tenantId}`,
+                `cohortmember:${tenantId}`,
+              ]);
+
+              const eventdata={
+                userId: user.userId,
+                tenantId: tenantId,
+                status: UserTenantMappingStatus.ACTIVE,
+              }
+              // Publish Kafka event for user tenant mapping status update
+              try {
+                await this.userTenantMappingService.publishUserTenantMappingEvent(
+                  'updated_status',
+                  eventdata,
+                  this.apiId
+                );
+              } catch (kafkaError) {
+                // Log error but don't fail the assignment
+                this.logger.error(
+                  `Failed to publish user tenant mapping Kafka event for user ${user.userId}: ${kafkaError.message}`
+                );
+              }
+
+              assigned = true;
+              assignedCount++;
+              this.logger.log(
+                `Assigned user ${user.userId} to batch ${batch.cohortId}`
+              );
+              break;
+            } catch (error) {
+              this.logger.error(
+                `Error processing batch ${batch.cohortId} for user ${user.userId}: ${error.message}`
+              );
+              errors.push(
+                `User ${user.userId}, Batch ${batch.cohortId}: ${error.message}`
+              );
             }
           }
 
           if (!assigned) {
             skippedCount++;
             this.logger.warn(
-              `Could not assign user ${user.userId} - no available batch found`
+              `Could not assign user ${user.userId} - no district batch found for districtId ${districtIdStr}`
             );
           }
         } catch (error) {
