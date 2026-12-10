@@ -1,0 +1,339 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One learner's participation in one ALP cohort, from application to final outcome. One record = one learner × one ALP cohort. A learner who repeats ALP has one record per cohort. WHAT IT ANSWERS: Who applied, was shortlisted or rejected; who is enrolled; who started; engagement (high/low); progress; who completed, passed or failed and why; withdrawals; masterclass attendance; quiz and assignment activity; end-of-programme survey results. WHERE IT COMES FROM: Application and membership fields from the User Service (cohort membership); progress, completion and final-assessment fields from the LMS. Covers ALP cohorts only; ELP activity is never recorded here. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{cohort}; unique_key ALPE:{aspire_user_id}:{cohort}. Belongs to one learner (rev_user) and one Aspire Cohort (aspire_cohort). Has many ALP Assignment records and masterclass Event Attendance records for the same cohort. HOW TO REPORT ON IT: Use lifecycle_stage for the learner's position in the funnel. For cohort participation counts, include only is_enrolled = true and exclude lifecycle_stage = Withdrawn. For learners with several cohorts, use is_latest_attempt = true to count each learner once. Use application_date for application trends and completion_date for completion trends. WHAT NOT TO DO: Don't count Withdrawn learners as active. Don't count alumni ELP activity as cohort participation. Don't treat Applied or Shortlisted as enrolled.",
+  "leaf_type": "alp_enrollment",
+  "leaf_type_display_name": "ALP Enrollment",
+  "is_custom_leaf_type": true,
+  "id_prefix": "ALPE",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner this enrollment belongs to (Rev User, external_ref = Aspire user ID). One learner can have several enrollments, one per ALP cohort.",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{cohort}. Unique per learner per cohort.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner. Use to group a learner's enrollments across cohorts."
+    },
+    {
+      "name": "aspire_cohort",
+      "field_type": "id",
+      "id_type": [
+        "custom_object.aspire_cohort"
+      ],
+      "is_filterable": true,
+      "description": "The Aspire Cohort this enrollment belongs to. Use it to filter and group by cohort, and to reach cohort details: name, programme, year, intake number, status and dates.",
+      "ui": {
+        "display_name": "Aspire Cohort",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "is_latest_attempt",
+      "field_type": "bool",
+      "description": "True on the learner's most recent ALP cohort only. Use is_latest_attempt = true to count each learner once when they have taken ALP more than once.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Latest Attempt",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "application_date",
+      "field_type": "date",
+      "ui": {
+        "display_name": "Application Date",
+        "group_name": "Application"
+      },
+      "description": "Date the learner applied to this cohort. Use for application trends."
+    },
+    {
+      "name": "application_status",
+      "field_type": "enum",
+      "allowed_values": [
+        "Pending",
+        "Shortlisted",
+        "Rejected"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Application Status",
+        "group_name": "Application"
+      },
+      "description": "Outcome of the application. Pending = not yet reviewed; Shortlisted = accepted onto the cohort; Rejected = not accepted."
+    },
+    {
+      "name": "orientation_progress",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Orientation Progress",
+        "group_name": "Orientation",
+        "unit": "%"
+      },
+      "description": "Orientation completion, 0 to 100 (%). A learner is enrolled only at 100."
+    },
+    {
+      "name": "orientation_completed_date",
+      "field_type": "date",
+      "ui": {
+        "display_name": "Orientation Completed",
+        "group_name": "Orientation"
+      },
+      "description": "Date orientation reached 100%. Empty if orientation is not complete."
+    },
+    {
+      "name": "is_enrolled",
+      "field_type": "bool",
+      "description": "True when the learner was shortlisted AND completed orientation (100%). This is the definition of an enrolled learner. Use as the base for participation and completion rates.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Enrolled",
+        "group_name": "Orientation"
+      }
+    },
+    {
+      "name": "lifecycle_stage",
+      "field_type": "enum",
+      "allowed_values": [
+        "Applied",
+        "Rejected",
+        "Shortlisted",
+        "Enrolled - Not Started",
+        "In Progress",
+        "Completed",
+        "Passed",
+        "Failed - Final Assessment",
+        "Failed - Masterclass",
+        "Withdrawn"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Lifecycle Stage",
+        "group_name": "Progress"
+      },
+      "description": "Learner's position in ALP for this cohort. Applied = applied, not yet reviewed. Rejected = not accepted. Shortlisted = accepted, orientation not finished. Enrolled - Not Started = orientation 100%, no programme activity. In Progress = started the programme. Completed = met completion requirements, final result pending. Passed = all required modules + masterclass requirement + passing final assessment. Failed - Final Assessment = requirements met but final assessment score below the pass mark. Failed - Masterclass = passing final assessment but masterclass requirement not met. Withdrawn = learner left the cohort; not active."
+    },
+    {
+      "name": "alp_progress",
+      "field_type": "int",
+      "ui": {
+        "display_name": "ALP Course Progress",
+        "group_name": "Progress",
+        "unit": "%"
+      },
+      "description": "Programme course progress, 0 to 100 (%): completed lessons ÷ total lessons across this cohort's ALP courses."
+    },
+    {
+      "name": "engagement_level",
+      "field_type": "enum",
+      "allowed_values": [
+        "High",
+        "Low",
+        "None"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Engagement Level",
+        "group_name": "Progress"
+      },
+      "description": "Learning engagement in this cohort. High or Low = engaged learners split by activity level; None = no meaningful learning activity yet. Empty = not yet calculated."
+    },
+    {
+      "name": "last_activity_at",
+      "field_type": "timestamp",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Last Learning Activity",
+        "group_name": "Progress"
+      },
+      "description": "Most recent learning activity in this cohort's courses. Use to find inactive learners."
+    },
+    {
+      "name": "required_modules_complete",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Required Modules Complete",
+        "group_name": "Completion"
+      },
+      "description": "True when every required module in this cohort's courses is complete."
+    },
+    {
+      "name": "masterclass_requirement_met",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Masterclass Requirement Met",
+        "group_name": "Completion"
+      },
+      "description": "True when the learner attended enough masterclasses to meet the completion requirement."
+    },
+    {
+      "name": "final_assessment_score",
+      "field_type": "double",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Final Assessment Score",
+        "group_name": "Completion"
+      },
+      "description": "Final assessment score as a percentage of total marks (0 to 100). Empty if the final assessment has not been taken."
+    },
+    {
+      "name": "final_assessment_passed",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Final Assessment Passed",
+        "group_name": "Completion"
+      },
+      "description": "True when final_assessment_score reached the pass mark (60%). Empty if not taken."
+    },
+    {
+      "name": "completion_date",
+      "field_type": "date",
+      "ui": {
+        "display_name": "Completion Date",
+        "group_name": "Completion"
+      },
+      "description": "Date the learner completed all required courses. Empty if not complete."
+    },
+    {
+      "name": "withdrawal_date",
+      "field_type": "date",
+      "ui": {
+        "display_name": "Withdrawal Date",
+        "group_name": "Completion"
+      },
+      "description": "Date the learner withdrew from this cohort. Set only when lifecycle_stage = Withdrawn."
+    },
+    {
+      "name": "quiz_avg_score",
+      "field_type": "double",
+      "ui": {
+        "display_name": "Quiz Average Score",
+        "group_name": "Quiz Aggregate"
+      },
+      "description": "Average check-your-knowledge quiz score in this cohort, as a percentage (0 to 100). Calculated by the LMS."
+    },
+    {
+      "name": "quiz_total_attempts",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Quiz Total Attempts",
+        "group_name": "Quiz Aggregate"
+      },
+      "description": "Total quiz attempts in this cohort, across all quizzes. Higher than the number of quizzes means retakes."
+    },
+    {
+      "name": "masterclasses_enrolled",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Masterclasses Enrolled",
+        "group_name": "Masterclass Aggregate"
+      },
+      "description": "Number of this cohort's masterclasses the learner registered for."
+    },
+    {
+      "name": "masterclasses_attended",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Masterclasses Attended",
+        "group_name": "Masterclass Aggregate"
+      },
+      "description": "Number of this cohort's masterclasses the learner attended. Compare with masterclasses_enrolled for attendance rate."
+    },
+    {
+      "name": "masterclasses_attended_names",
+      "field_type": "array",
+      "base_type": "tokens",
+      "ui": {
+        "display_name": "Masterclasses Attended (names)",
+        "group_name": "Masterclass Aggregate"
+      },
+      "description": "Names of the masterclasses attended. Per-session detail is in Event Attendance."
+    },
+    {
+      "name": "assignments_submitted",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Assignments Submitted",
+        "group_name": "Assignment Aggregate"
+      },
+      "description": "Number of assignments submitted (not drafts) in this cohort. Per-assignment detail is in ALP Assignment."
+    },
+    {
+      "name": "eop_survey_submitted",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "End of Program Survey Submitted",
+        "group_name": "End of Program Survey"
+      },
+      "description": "True when the learner submitted the end-of-programme survey."
+    },
+    {
+      "name": "eop_first_prof_guidance",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "First LinkedIn / Professional Guidance",
+        "group_name": "End of Program Survey"
+      },
+      "description": "End-of-programme survey: was this the learner's first time creating a LinkedIn account or receiving formal professional development guidance (e.g. resume writing, cover letters)?"
+    },
+    {
+      "name": "eop_engagement_score",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Engagement (0-10)",
+        "group_name": "End of Program Survey"
+      },
+      "description": "End-of-programme survey: how engaged the learner felt during ALP, 0 (not engaged) to 10 (very engaged)."
+    },
+    {
+      "name": "eop_leadership_dev_score",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Leadership Development (0-10)",
+        "group_name": "End of Program Survey"
+      },
+      "description": "End-of-programme survey: how much the learner believes their leadership skills developed because of ALP, 0 (no development) to 10 (significant development)."
+    },
+    {
+      "name": "eop_nps_score",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Likelihood to Recommend (0-10)",
+        "group_name": "End of Program Survey"
+      },
+      "description": "End-of-programme survey: likelihood to recommend ALP to a friend or colleague, 0 (not likely) to 10 (very likely). Use for NPS: 9-10 promoters, 0-6 detractors."
+    }
+  ],
+  "deleted_fields": [
+    "learner_profile"
+  ]
+}

@@ -1,0 +1,286 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: Aspire learner profile fields on the Rev User (one Rev User = one Aspire learner; external_ref = Aspire user ID). WHAT IT ANSWERS: Who the learners are: demographics, education, background (first generation, limited income), Engage registration and activation, plus a per-learner summary of ALP status (latest cohort and stage, alumni) and ELP (activation, engagement, recognitions, events). WHERE IT COMES FROM: Profile and account fields from the Aspire User Service, synced when a user is created or updated. ALP and ELP summary fields are derived from the learner's ALP Enrollment, ELP Pathway and Event Attendance records. HOW IT IS IDENTIFIED AND LINKED: external_ref and aspire_user_id both hold the Aspire user ID. ALP Enrollment, ALP Assignment, ALP Assignment Response, Event Attendance, ELP Pathway and ELP Survey Response records point to the learner through their rev_user field. HOW TO REPORT ON IT: Count activated learners with is_activated = true; use registration_date and activation_date for trends. WHAT NOT TO DO: Rev Users also include non-learner contacts (e.g. synced from Intercom): filter on aspire_user_id being set to count learners only. Don't use full_name to group or deduplicate.",
+  "leaf_type": "revu",
+  "fields": [
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "description": "Aspire user ID (UUID) from the User Service. Same value as the Rev User's external_ref. Use to join to ALP Enrollment and other Aspire records.",
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "full_name",
+      "field_type": "tokens",
+      "description": "Learner's full name (first, middle, last). For display and search only; never group by it, as two learners can share a name.",
+      "ui": {
+        "display_name": "Full Name",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "gender",
+      "field_type": "tokens",
+      "description": "Gender as recorded in the learner's Aspire profile.",
+      "ui": {
+        "display_name": "Gender",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "date_of_birth",
+      "field_type": "date",
+      "description": "Learner's date of birth. Use for age bands, not for identifying learners.",
+      "ui": {
+        "display_name": "Date of Birth",
+        "group_name": "Profile"
+      }
+    },
+    {
+      "name": "application_country",
+      "field_type": "tokens",
+      "description": "Country the learner applied from (from their latest cohort application).",
+      "ui": {
+        "display_name": "Application Country",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "current_country",
+      "field_type": "tokens",
+      "description": "Country the learner lives in now. Can differ from application_country.",
+      "ui": {
+        "display_name": "Current Country",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "university",
+      "field_type": "tokens",
+      "description": "University the learner attends or attended.",
+      "ui": {
+        "display_name": "University",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "study_major",
+      "field_type": "tokens",
+      "description": "Learner's field of study.",
+      "ui": {
+        "display_name": "Study Major",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "education_level",
+      "field_type": "tokens",
+      "description": "Highest education level, e.g. Undergraduate, Postgraduate, Graduate.",
+      "ui": {
+        "display_name": "Education Level",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "first_generation",
+      "field_type": "bool",
+      "description": "True if the learner is the first in their family to attend university.",
+      "ui": {
+        "display_name": "First Generation",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "limited_income",
+      "field_type": "bool",
+      "description": "True if the learner reported a limited-income background.",
+      "ui": {
+        "display_name": "Limited Income",
+        "group_name": "Profile"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "registration_date",
+      "field_type": "date",
+      "description": "Date the learner registered on Aspire Engage. Use for registration trends.",
+      "ui": {
+        "display_name": "Registration Date",
+        "group_name": "Engage Account"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "is_activated",
+      "field_type": "bool",
+      "description": "True once the learner activated their Engage account (no longer on a temporary password). This is the definition of an activated learner.",
+      "ui": {
+        "display_name": "Engage Account Activated",
+        "group_name": "Engage Account"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "activation_date",
+      "field_type": "date",
+      "description": "Date the learner activated their Engage account. Empty if not activated.",
+      "ui": {
+        "display_name": "Activation Date",
+        "group_name": "Engage Account"
+      },
+      "is_filterable": true
+    },
+    {
+      "name": "latest_alp_cohort",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Latest ALP Cohort",
+        "group_name": "ALP Summary"
+      },
+      "description": "Learner's most recent ALP cohort, formatted ALP-{year}-C{n}. Matches the ALP Enrollment where is_latest_attempt = true. Empty if the learner never applied to ALP."
+    },
+    {
+      "name": "latest_alp_status",
+      "field_type": "enum",
+      "allowed_values": [
+        "Applied",
+        "Rejected",
+        "Shortlisted",
+        "Enrolled - Not Started",
+        "In Progress",
+        "Completed",
+        "Passed",
+        "Failed - Final Assessment",
+        "Failed - Masterclass",
+        "Withdrawn"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Latest ALP Status",
+        "group_name": "ALP Summary"
+      },
+      "description": "Lifecycle stage of the learner's most recent ALP cohort (same values and meanings as ALP Enrollment lifecycle_stage). Use for a quick per-learner status; use ALP Enrollment for cohort-level reporting."
+    },
+    {
+      "name": "is_alumni",
+      "field_type": "bool",
+      "description": "True once the learner has passed ALP in any cohort. Use to identify ALP graduates.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "ALP Alumni",
+        "group_name": "ALP Summary"
+      }
+    },
+    {
+      "name": "alp_graduation_cohort",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "ALP Graduation Cohort",
+        "group_name": "ALP Summary"
+      },
+      "description": "ALP cohort in which the learner passed, formatted ALP-{year}-C{n}. Empty if the learner has not passed ALP."
+    },
+    {
+      "name": "elp_activated",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "ELP Activated",
+        "group_name": "ELP Summary"
+      },
+      "description": "True once the learner has activated ELP (the post-graduation programme)."
+    },
+    {
+      "name": "elp_activation_date",
+      "field_type": "date",
+      "ui": {
+        "display_name": "ELP Activation Date",
+        "group_name": "ELP Summary"
+      },
+      "description": "Date the learner activated ELP. Empty if not activated."
+    },
+    {
+      "name": "elp_entry_cohort",
+      "field_type": "tokens",
+      "description": "ALP cohort the learner came from when entering ELP. ELP itself is not cohort-based; this is for slicing ELP learners by original cohort.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "ELP Entry Cohort",
+        "group_name": "ELP Summary"
+      }
+    },
+    {
+      "name": "elp_engagement_level",
+      "field_type": "enum",
+      "allowed_values": [
+        "High",
+        "Low",
+        "None"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "ELP Engagement",
+        "group_name": "ELP Summary"
+      },
+      "description": "ELP engagement. High or Low = active ELP learners split by activity level; None = activated but no meaningful ELP activity. Empty if not in ELP."
+    },
+    {
+      "name": "recognitions",
+      "field_type": "array",
+      "base_type": "enum",
+      "allowed_values": [
+        "CAL",
+        "Aspire Awardee",
+        "Partner Resource User"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Recognitions",
+        "group_name": "ELP Summary"
+      },
+      "description": "Recognition tags. CAL = CAL member; Aspire Awardee = has won an Aspire award (see award_names); Partner Resource User = has used a partner resource. A learner can have several."
+    },
+    {
+      "name": "award_names",
+      "field_type": "array",
+      "base_type": "tokens",
+      "ui": {
+        "display_name": "Award Names",
+        "group_name": "ELP Summary"
+      },
+      "description": "Names of the Aspire awards the learner has won. Empty if none."
+    },
+    {
+      "name": "elp_events_enrolled",
+      "field_type": "int",
+      "ui": {
+        "display_name": "ELP Events Enrolled",
+        "group_name": "ELP Summary"
+      },
+      "description": "Number of ELP events the learner registered for. Per-event detail is in Event Attendance (program = ELP)."
+    },
+    {
+      "name": "elp_events_attended",
+      "field_type": "int",
+      "ui": {
+        "display_name": "ELP Events Attended",
+        "group_name": "ELP Summary"
+      },
+      "description": "Number of ELP events the learner attended. Never counts ALP masterclasses."
+    }
+  ]
+}
