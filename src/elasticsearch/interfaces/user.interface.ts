@@ -5,11 +5,15 @@ export interface IApplication {
   cohortmemberstatus?: string;
   /**
    * Country snapshot taken when the user applied to this cohort
-   * (CohortMembers.user_cohort_country_id). Null when no snapshot exists —
-   * unlike the `applicationCountry` *filter*, this display value is NOT
-   * coalesced to the live profile country.
+   * (CohortMembers.user_cohort_country_id → countries.name). Null when no
+   * snapshot exists — unlike the `applicationCountry` *filter*, this display
+   * value is NOT coalesced to the live profile country. While the cohort's
+   * Application End Date has not passed, a profile currentCountry change
+   * re-resolves it; after that it is frozen.
    */
   applicationCountry?: string | null;
+  /** countries.id of `applicationCountry` (CohortMembers.user_cohort_country_id). */
+  applicationCountryId?: string | null;
   formstatus: string;
   completionPercentage?: number; // FIXED: Add completionPercentage from form submission
   lastSavedAt: string;
@@ -94,4 +98,10 @@ export interface IUser {
   courses: ICourse[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** Application country of one cohort membership, as written to ES applications. */
+export interface ApplicationCountry {
+  applicationCountryId: string | null;
+  applicationCountry: string | null;
 }

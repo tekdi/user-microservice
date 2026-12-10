@@ -1153,20 +1153,33 @@ export class PostgresCohortMembersService {
             (app) => app.cohortId === cohortMembers.cohortId
           );
 
+          // Application country (id + name) just snapshotted on the row.
+          const applicationCountry = (
+            await this.userElasticsearchService.getApplicationCountries(
+              cohortMembers.userId,
+              [cohortMembers.cohortId]
+            )
+          ).get(cohortMembers.cohortId);
+          const countryFields = {
+            applicationCountryId:
+              applicationCountry?.applicationCountryId ?? null,
+            applicationCountry: applicationCountry?.applicationCountry ?? null,
+          };
+
           if (appIndex !== -1) {
             // Update the existing application object for this cohortId
             applications[appIndex] = {
               ...applications[appIndex],
               cohortId: cohortMembers.cohortId,
               cohortmemberstatus: savedCohortMember.status ?? 'active',
-              // Optionally merge other fields here if needed
+              ...countryFields,
             };
           } else {
             // Add a new application object for this cohortId
             applications.push({
               cohortId: cohortMembers.cohortId,
               cohortmemberstatus: savedCohortMember.status ?? 'active',
-              // Add other default fields as needed
+              ...countryFields,
             });
           }
 
@@ -2433,6 +2446,26 @@ export class PostgresCohortMembersService {
     existingApplication: any
   ): Promise<void> {
     try {
+      // Refresh the application country from the DB snapshot on every
+      // membership update, so documents indexed before the field existed get
+      // it too. A failed lookup leaves the stored value alone.
+      let applicationCountry;
+      let setApplicationCountry = false;
+      try {
+        const countries =
+          await this.userElasticsearchService.getApplicationCountries(userId, [
+            cohortId,
+          ]);
+        if (countries.has(cohortId)) {
+          applicationCountry = countries.get(cohortId);
+          setApplicationCountry = true;
+        }
+      } catch (lookupError) {
+        LoggerUtil.warn(
+          `Application country lookup failed for ${userId}/${cohortId}: ${lookupError?.message}`
+        );
+      }
+
       // Create a Painless script that only updates specific fields that have changed
       // This prevents data loss by preserving all existing fields not being updated
       const script = {
@@ -2461,6 +2494,11 @@ export class PostgresCohortMembersService {
               if (params.updateData.updatedAt != null) {
                 ctx._source.applications[i].updatedAt = params.updateData.updatedAt;
               }
+              // Application country from the DB snapshot; may be null.
+              if (params.updateData.setApplicationCountry) {
+                ctx._source.applications[i].applicationCountryId = params.updateData.applicationCountryId;
+                ctx._source.applications[i].applicationCountry = params.updateData.applicationCountry;
+              }
               
               // KEY IMPROVEMENT: Preserve all existing fields that are not being updated
               // This ensures we don't lose any existing data like progress, formData, etc.
@@ -2478,6 +2516,10 @@ export class PostgresCohortMembersService {
             newApplication.cohortId = params.cohortId;
             newApplication.cohortmemberstatus = params.updateData.cohortmemberstatus;
             newApplication.statusReason = params.updateData.statusReason;
+            if (params.updateData.setApplicationCountry) {
+              newApplication.applicationCountryId = params.updateData.applicationCountryId;
+              newApplication.applicationCountry = params.updateData.applicationCountry;
+            }
             newApplication.updatedAt = params.updateData.updatedAt;
             newApplication.createdAt = params.updateData.updatedAt;
             
@@ -2503,6 +2545,10 @@ export class PostgresCohortMembersService {
             cohortmemberstatus: updateData.cohortmemberstatus,
             statusReason: updateData.statusReason,
             completionPercentage: updateData.completionPercentage,
+            setApplicationCountry,
+            applicationCountryId:
+              applicationCountry?.applicationCountryId ?? null,
+            applicationCountry: applicationCountry?.applicationCountry ?? null,
             updatedAt: new Date().toISOString(),
           },
         },
@@ -7403,8 +7449,10 @@ export class PostgresCohortMembersService {
    */
   public async reconcileOpenCohortCountries(): Promise<{
     updatedCount: number;
+    elasticsearch?: { updated: number; failed: number };
   }> {
     const applicationEndFieldId = process.env.APPLICATION_END_FIELD_ID ?? null;
+    // TypeORM's postgres driver returns [rows, rowCount] for an UPDATE.
     const result = await this.usersRepository.query(
       `UPDATE "CohortMembers" cm
        SET user_cohort_country_id = c.id
@@ -7422,10 +7470,50 @@ export class PostgresCohortMembersService {
            ORDER BY fv."createdAt" DESC
            LIMIT 1
          ) IS NOT FALSE
-       RETURNING cm."cohortMembershipId"`,
+       RETURNING cm."userId" AS "userId",
+                 cm."cohortId" AS "cohortId",
+                 c.id AS "applicationCountryId",
+                 c.name AS "applicationCountry"`,
       [applicationEndFieldId]
     );
-    return { updatedCount: Array.isArray(result) ? result.length : 0 };
+    const rows: Array<{
+      userId: string;
+      cohortId: string;
+      applicationCountryId: string | null;
+      applicationCountry: string | null;
+    }> = Array.isArray(result?.[0]) ? result[0] : [];
+
+    // Mirror the corrected snapshots into applications[] in Elasticsearch.
+    let elasticsearch: { updated: number; failed: number } | undefined;
+    if (rows.length > 0 && isElasticsearchEnabled()) {
+      const byUser = new Map<
+        string,
+        Map<
+          string,
+          { applicationCountryId: string | null; applicationCountry: string | null }
+        >
+      >();
+      for (const row of rows) {
+        if (!byUser.has(row.userId)) byUser.set(row.userId, new Map());
+        byUser.get(row.userId).set(row.cohortId, {
+          applicationCountryId: row.applicationCountryId ?? null,
+          applicationCountry: row.applicationCountry ?? null,
+        });
+      }
+      try {
+        elasticsearch =
+          await this.userElasticsearchService.bulkUpdateApplicationCountries(
+            byUser
+          );
+      } catch (error) {
+        LoggerUtil.error(
+          'Failed to sync reconciled application countries to Elasticsearch',
+          `Error: ${error?.message}`,
+          'COHORT_COUNTRY_RECONCILIATION'
+        );
+      }
+    }
+    return { updatedCount: rows.length, elasticsearch };
   }
 
   /**
