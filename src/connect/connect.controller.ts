@@ -37,6 +37,7 @@ import { ConnectService } from "./connect.service";
 import { SafetyReportService } from "./safety-report.service";
 import { JoinConnectDto } from "./dto/join-connect.dto";
 import { UpdateConnectProfileDto } from "./dto/update-connect-profile.dto";
+import { LeaveConnectDto } from "./dto/leave-connect.dto";
 import { ConnectListDto } from "./dto/connect-list.dto";
 import { LinkedinClickDto } from "./dto/linkedin-click.dto";
 import { CreateConnectReportDto } from "./dto/create-connect-report.dto";
@@ -270,9 +271,11 @@ export class ConnectController {
   // A9
   @Patch("me/leave")
   @UseFilters(new AllExceptionsFilter(APIID.CONNECT_LEAVE))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   @ApiOperation({
     summary: "Leave Connect (profile kept, hidden from members)",
   })
+  @ApiBody({ type: LeaveConnectDto, required: false })
   @ApiResponse({
     status: 200,
     description: API_RESPONSES.CONNECT_LEAVE_SUCCESS,
@@ -280,11 +283,13 @@ export class ConnectController {
   async leave(
     @Req() request: RequestWithUser,
     @Headers("tenantid") tenantId: string,
+    @Body() dto: LeaveConnectDto,
     @Res() response: Response
   ) {
     return this.connectService.leave(
       this.getUserId(request),
       this.validTenant(tenantId),
+      dto,
       response
     );
   }
