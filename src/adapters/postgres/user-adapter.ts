@@ -1958,7 +1958,8 @@ export class PostgresUserService implements IServicelocator {
   ): Promise<void> {
     try {
       const applicationEndFieldId = process.env.APPLICATION_END_FIELD_ID ?? null;
-      await this.usersRepository.query(
+      // TypeORM's postgres driver returns [rows, rowCount] for an UPDATE.
+      const result = await this.usersRepository.query(
         `UPDATE "CohortMembers" cm
          SET user_cohort_country_id = c.id
          FROM "Users" u
@@ -1975,9 +1976,35 @@ export class PostgresUserService implements IServicelocator {
                AND fv."calendarValue" IS NOT NULL
              ORDER BY fv."createdAt" DESC
              LIMIT 1
-           ) IS NOT FALSE`,
+           ) IS NOT FALSE
+         RETURNING cm."cohortId" AS "cohortId",
+                   c.id AS "applicationCountryId",
+                   c.name AS "applicationCountry"`,
         [userId, applicationEndFieldId]
       );
+
+      const changed: Array<{
+        cohortId: string;
+        applicationCountryId: string | null;
+        applicationCountry: string | null;
+      }> = Array.isArray(result?.[0]) ? result[0] : [];
+
+      // Same change on applications[] in Elasticsearch, for the open cohorts
+      // just re-resolved only - closed cohorts keep their frozen country.
+      if (changed.length > 0 && isElasticsearchEnabled()) {
+        await this.userElasticsearchService.updateApplicationCountries(
+          userId,
+          new Map(
+            changed.map((row) => [
+              row.cohortId,
+              {
+                applicationCountryId: row.applicationCountryId ?? null,
+                applicationCountry: row.applicationCountry ?? null,
+              },
+            ])
+          )
+        );
+      }
     } catch (error) {
       LoggerUtil.error(
         API_RESPONSES.SERVER_ERROR,

@@ -2122,11 +2122,28 @@ export class FormSubmissionService {
       }
     }
 
+    // Application country snapshot of this membership, if there is one.
+    let applicationCountry = null;
+    if (cohortId && submission.itemId) {
+      try {
+        applicationCountry = (
+          await this.userElasticsearchService.getApplicationCountries(
+            submission.itemId,
+            [cohortId]
+          )
+        ).get(cohortId);
+      } catch (error) {
+        LoggerUtil.warn('Error fetching application country:', error);
+      }
+    }
+
     return {
       cohortId,
       formId: formIdToMatch,
       submissionId: submissionIdToMatch,
       cohortmemberstatus: submission.status || 'active',
+      applicationCountryId: applicationCountry?.applicationCountryId ?? null,
+      applicationCountry: applicationCountry?.applicationCountry ?? null,
       formstatus: submission.status || 'active',
       completionPercentage: submission.completionPercentage || 0,
       progress,
@@ -2172,6 +2189,10 @@ export class FormSubmissionService {
     const cohortMemberships = await this.cohortMembersRepository.find({
       where: { userId },
     });
+    // Application country (id + name) per cohort, from the snapshot on
+    // CohortMembers.user_cohort_country_id - one query for all memberships.
+    const applicationCountries =
+      await this.userElasticsearchService.getApplicationCountries(userId);
     // Fetch all form submissions for this user
     const submissions = await this.formSubmissionRepository.find({
       where: { itemId: userId },
@@ -2841,6 +2862,10 @@ export class FormSubmissionService {
         cohortId,
         status,
         cohortmemberstatus: membership?.status || '',
+        applicationCountryId:
+          applicationCountries.get(cohortId)?.applicationCountryId ?? null,
+        applicationCountry:
+          applicationCountries.get(cohortId)?.applicationCountry ?? null,
         formstatus,
         // FIXED: Add completionPercentage from form submission
         completionPercentage: submission?.completionPercentage ?? 0,
