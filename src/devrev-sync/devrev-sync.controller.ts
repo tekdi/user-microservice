@@ -12,9 +12,17 @@ import {
 } from "@nestjs/common";
 import { ApiBasicAuth, ApiTags } from "@nestjs/swagger";
 import { InjectRepository } from "@nestjs/typeorm";
-import { IsBoolean, IsOptional, IsUUID } from "class-validator";
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsUUID,
+} from "class-validator";
 import { Response } from "express";
 import { Repository } from "typeorm";
+import { MemberStatus } from "../cohortMembers/entities/cohort-member.entity";
 import { JwtAuthGuard } from "../common/guards/keycloak.guard";
 import APIResponse from "../common/responses/response";
 import { DevRevRecordService } from "./devrev-record.service";
@@ -40,6 +48,16 @@ export class DevRevBackfillDto {
   @IsOptional()
   @IsBoolean()
   dryRun?: boolean;
+
+  /**
+   * Only members with one of these CohortMembers statuses, e.g.
+   * ["shortlisted"]. Left out: every member of the cohort.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsIn(Object.values(MemberStatus), { each: true })
+  status?: MemberStatus[];
 }
 
 const API = {
@@ -108,14 +126,18 @@ export class DevRevSyncController {
   /**
    * Queue every learner in a cohort. Unlike resync, payload hashes are kept,
    * so a repeated backfill only sends records that changed. dryRun counts the
-   * learners without queueing. Run cohort by cohort, oldest first.
+   * learners without queueing. status limits it to members with those
+   * CohortMembers statuses. Run cohort by cohort, oldest first.
    */
   @Post("backfill")
   @UseGuards(JwtAuthGuard)
   @ApiBasicAuth("access-token")
   async backfill(@Body() body: DevRevBackfillDto, @Res() res: Response) {
     if (!this.queue.isRunning) return this.disabled(res, API.BACKFILL);
-    const userIds = await this.loader.userIdsInCohort(body.cohortId);
+    const userIds = await this.loader.userIdsInCohort(
+      body.cohortId,
+      body.status
+    );
     if (!body.dryRun) await this.queue.enqueueCohorts([body.cohortId]);
     const queued = body.dryRun
       ? 0
@@ -123,7 +145,12 @@ export class DevRevSyncController {
     return APIResponse.success(
       res,
       API.BACKFILL,
-      { learners: userIds.length, queued, dryRun: !!body.dryRun },
+      {
+        learners: userIds.length,
+        queued,
+        dryRun: !!body.dryRun,
+        ...(body.status?.length ? { status: body.status } : {}),
+      },
       HttpStatus.OK,
       body.dryRun
         ? `${userIds.length} learner(s) would be queued for DevRev sync`

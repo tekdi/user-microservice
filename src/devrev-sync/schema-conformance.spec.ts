@@ -145,7 +145,7 @@ describe("DevRev schema conformance", () => {
 
   it("revu: the Rev User profile fields", () => {
     const payload = buildRevUserProfile(learner);
-    expect(Object.keys(payload)).toHaveLength(13);
+    expect(Object.keys(payload)).toHaveLength(12);
     expect(violations(payload, revu)).toEqual([]);
   });
 

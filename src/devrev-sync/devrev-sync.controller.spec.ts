@@ -1,6 +1,12 @@
 import { GUARDS_METADATA } from "@nestjs/common/constants";
 import { JwtAuthGuard } from "../common/guards/keycloak.guard";
-import { DevRevSyncController } from "./devrev-sync.controller";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
+import { MemberStatus } from "../cohortMembers/entities/cohort-member.entity";
+import {
+  DevRevBackfillDto,
+  DevRevSyncController,
+} from "./devrev-sync.controller";
 
 const USER_ID = "6f1c2a3b-0000-4000-8000-000000000001";
 const COHORT_ID = "c0000000-0000-4000-8000-000000000002";
@@ -103,11 +109,34 @@ describe("DevRevSyncController", () => {
 
       expect(records.markForResync).not.toHaveBeenCalled();
       expect(queue.enqueueCohorts).toHaveBeenCalledWith([COHORT_ID]);
+      expect(loader.userIdsInCohort).toHaveBeenCalledWith(COHORT_ID, undefined);
       expect(queue.enqueueLearners).toHaveBeenCalledWith(["u1", "u2", "u3"]);
       expect(res.body.result).toEqual({
         learners: 3,
         queued: 3,
         dryRun: false,
+      });
+    });
+
+    it("queues only members with the given statuses", async () => {
+      const res = response();
+      loader.userIdsInCohort.mockResolvedValueOnce(["u2"]);
+
+      await controller.backfill(
+        { cohortId: COHORT_ID, status: [MemberStatus.SHORTLISTED] },
+        res
+      );
+
+      expect(loader.userIdsInCohort).toHaveBeenCalledWith(COHORT_ID, [
+        MemberStatus.SHORTLISTED,
+      ]);
+      expect(queue.enqueueCohorts).toHaveBeenCalledWith([COHORT_ID]);
+      expect(queue.enqueueLearners).toHaveBeenCalledWith(["u2"]);
+      expect(res.body.result).toEqual({
+        learners: 1,
+        queued: 1,
+        dryRun: false,
+        status: ["shortlisted"],
       });
     });
 
@@ -159,5 +188,30 @@ describe("DevRevSyncController", () => {
 
     expect(res.statusCode).toBe(409);
     expect(queue.enqueueLearners).not.toHaveBeenCalled();
+  });
+
+  describe("DevRevBackfillDto status", () => {
+    const errors = async (body: object) =>
+      (await validate(plainToInstance(DevRevBackfillDto, body))).map(
+        (e) => e.property
+      );
+    const cohortId = "11111111-1111-4111-8111-111111111111";
+
+    it("accepts known CohortMembers statuses or no status", async () => {
+      expect(await errors({ cohortId })).toEqual([]);
+      expect(
+        await errors({ cohortId, status: ["shortlisted", "submitted"] })
+      ).toEqual([]);
+    });
+
+    it("rejects unknown statuses, an empty list, or a plain string", async () => {
+      expect(await errors({ cohortId, status: ["Shortlisted"] })).toEqual([
+        "status",
+      ]);
+      expect(await errors({ cohortId, status: [] })).toEqual(["status"]);
+      expect(await errors({ cohortId, status: "shortlisted" })).toEqual([
+        "status",
+      ]);
+    });
   });
 });

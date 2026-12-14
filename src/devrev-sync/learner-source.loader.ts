@@ -152,10 +152,16 @@ export class LearnerSourceLoader {
   }
 
   /** Learners with a membership in this cohort, for backfill and re-sync. */
-  async userIdsInCohort(cohortId: string): Promise<string[]> {
+  /** Members of a cohort, optionally only those with one of `statuses`. */
+  async userIdsInCohort(
+    cohortId: string,
+    statuses?: string[]
+  ): Promise<string[]> {
+    const filtered = !!statuses?.length;
     const rows = await this.dataSource.query(
-      `SELECT DISTINCT "userId" FROM public."CohortMembers" WHERE "cohortId" = $1`,
-      [cohortId]
+      `SELECT DISTINCT "userId" FROM public."CohortMembers" WHERE "cohortId" = $1` +
+        (filtered ? ` AND "status"::text = ANY($2::text[])` : ""),
+      filtered ? [cohortId, statuses] : [cohortId]
     );
     return (rows as any[]).map((r) => r.userId);
   }

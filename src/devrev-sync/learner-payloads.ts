@@ -298,7 +298,7 @@ export function buildRevUserProfile(
     aspire_user_id: src.userId,
     full_name: fullName(src) || undefined,
     gender: src.gender ?? undefined,
-    date_of_birth: toDate(src.dob),
+    // date_of_birth is deliberately not sent to DevRev.
     application_country: src.applicationCountry ?? undefined,
     current_country: src.currentCountry ?? undefined,
     registration_date: toDate(src.createdAt),
