@@ -28,7 +28,7 @@ re-read the database when they run.
 
 | Record | Key ([devrev-keys.ts](devrev-keys.ts), the one key builder) | Fields sent |
 | --- | --- | --- |
-| Rev User (the learner) | `external_ref` = userId | `display_name` = userId, plus the `revu` profile fields: `aspire_user_id`, `full_name`, `gender`, `date_of_birth`, `application_country`, `current_country`, `registration_date`, `is_activated`, and from the application form `university`, `study_major`, `education_level`, `first_generation`, `limited_income`. **No email, no rev_org** |
+| Rev User (the learner) | `external_ref` = userId | `display_name` = userId, plus the `revu` profile fields: `aspire_user_id`, `full_name`, `gender`, `application_country`, `current_country`, `registration_date`, `is_activated`, and from the application form `university`, `study_major`, `education_level`, `first_generation`, `limited_income`. **No email, no date of birth, no rev_org** |
 | `aspire_cohort` | `COHT:{cohortId}`, `external_id` = `cohort_id` = cohortId | `cohort_name`, `program` = `ALP`, `status`, `start_date`, `end_date`, `source_created_at`, `source_updated_at` |
 | `alp_enrollment` | `ALPE:{userId}:{cohortId}` | `rev_user`, `aspire_cohort`, `external_id`, `aspire_user_id`, `application_date`, `application_status`, `lifecycle_stage` |
 | `elp_pathway` | `ELPP:{userId}:{pathways.key}` | `rev_user`, `external_id`, `aspire_user_id`, `pathway_code`, `pathway_name`, `activated_at`, `status`, `is_current` |
@@ -152,7 +152,7 @@ no longer used.
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /resync` with `{ "userId" }` or `{ "cohortId" }` | Re-send a learner, or a cohort record and all its learners, in full, ignoring the "unchanged" check. Use after fixing a schema or data problem |
-| `POST /backfill` with `{ "cohortId", "dryRun"? }` | Queue the cohort record and every learner in it. Payload hashes are kept, so a repeat only sends what changed. `dryRun: true` only counts. Run cohort by cohort, oldest first |
+| `POST /backfill` with `{ "cohortId", "status"?, "dryRun"? }` | Queue the cohort record and every learner in it, or with `status` (e.g. `["shortlisted"]`, any `CohortMembers.status` values) only members with those statuses. Each queued learner still syncs in full: Rev User, all enrollments and pathways. Payload hashes are kept, so a repeat only sends what changed. `dryRun: true` only counts. Run cohort by cohort, oldest first |
 | `GET /status?cohortId=` | Counts by record type and status, queue counts, the latest 50 `FAILED` or `REJECTED` records |
 | `POST /cron/retry-failed` | Re-queue cohorts and learners with a `FAILED` record. The external scheduler must send a JWT, e.g. every 15 minutes |
 

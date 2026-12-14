@@ -179,7 +179,6 @@ describe("learner payloads", () => {
         aspire_user_id: USER_ID,
         full_name: "Amina Okafor",
         gender: "female",
-        date_of_birth: "2001-04-09",
         application_country: "Nigeria",
         current_country: "Kenya",
         registration_date: "2026-01-02",
@@ -187,10 +186,11 @@ describe("learner payloads", () => {
       });
     });
 
-    it("never sends email, rev_user_id, activation_date or the summary fields", () => {
+    it("never sends email, date_of_birth, rev_user_id, activation_date or the summary fields", () => {
       const fields = buildRevUserProfile(learner());
       for (const field of [
         "email",
+        "date_of_birth",
         "rev_user_id",
         "activation_date",
         "latest_alp_cohort",
