@@ -238,6 +238,7 @@ export class ElasticsearchService {
                 submissionId: app.submissionId || "",
                 cohortmemberstatus: app.cohortmemberstatus || "",
                 applicationCountry: app.applicationCountry ?? null,
+                applicationCountryId: app.applicationCountryId ?? null,
                 formstatus: app.formstatus || "",
                 completionPercentage: app.completionPercentage || 0,
                 progress: app.progress || {},
@@ -418,6 +419,16 @@ export class ElasticsearchService {
       );
       throw new Error(`Failed to create index: ${error.message}`);
     }
+  }
+
+  /**
+   * Adds field mappings to an index that already exists. Only additive changes
+   * are accepted by Elasticsearch, which is all this is used for: createIndex()
+   * skips existing indexes, so new fields would otherwise be mapped
+   * dynamically (as text) instead of the intended types.
+   */
+  async putMapping(index: string, properties: Record<string, any>) {
+    await this.client.indices.putMapping({ index, properties });
   }
 
   async indexExists(index: string) {

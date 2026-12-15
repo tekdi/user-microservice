@@ -8,7 +8,12 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ElasticsearchService } from './elasticsearch.service';
-import { IUser, IApplication, ICourse } from './interfaces/user.interface';
+import {
+  IUser,
+  IApplication,
+  ICourse,
+  ApplicationCountry,
+} from './interfaces/user.interface';
 import { v4 as uuidv4 } from 'uuid';
 import { isElasticsearchEnabled } from '../common/utils/elasticsearch.util';
 import { STUDENT_ROLE_CODE } from '../common/utils/roles.constants';
@@ -39,10 +44,167 @@ export class UserElasticsearchService implements OnModuleInit {
     }
   `;
 
+  /**
+   * applications[].applicationCountry / applicationCountryId: the country
+   * snapshot on CohortMembers.user_cohort_country_id, by name and by
+   * countries.id. Shared by the index mapping and the put-mapping for
+   * indexes created before these fields existed.
+   */
+  private static readonly APPLICATION_COUNTRY_MAPPING = {
+    applicationCountry: {
+      type: 'keyword',
+      normalizer: 'country_keyword_normalizer',
+    },
+    applicationCountryId: { type: 'keyword' },
+  };
+
+  /**
+   * Sets applicationCountry / applicationCountryId on the applications whose
+   * cohortId is a key of params.countries. Never adds an application: one
+   * not yet in the document gets the fields when it is built from the DB.
+   */
+  private static readonly APPLICATION_COUNTRY_SCRIPT = `
+    if (ctx._source.applications != null) {
+      for (def app : ctx._source.applications) {
+        if (app != null && app.cohortId != null && params.countries.containsKey(app.cohortId)) {
+          def country = params.countries[app.cohortId];
+          app.applicationCountry = country.applicationCountry;
+          app.applicationCountryId = country.applicationCountryId;
+        }
+      }
+    }
+    ctx._source.updatedAt = params.updatedAt;
+  `;
+
   constructor(
     private readonly elasticsearchService: ElasticsearchService,
     @InjectDataSource() private readonly dataSource: DataSource
   ) {}
+
+  /**
+   * Application country (id + name) of each of the user's cohort memberships,
+   * keyed by cohortId, read from CohortMembers.user_cohort_country_id. A
+   * membership without a snapshot maps to nulls; a cohort the user is not a
+   * member of is absent from the map.
+   */
+  async getApplicationCountries(
+    userId: string,
+    cohortIds?: string[]
+  ): Promise<Map<string, ApplicationCountry>> {
+    const map = new Map<string, ApplicationCountry>();
+    if (!userId || (cohortIds && cohortIds.length === 0)) {
+      return map;
+    }
+    const params: any[] = [userId];
+    let cohortFilter = '';
+    if (cohortIds) {
+      params.push(cohortIds);
+      cohortFilter = `AND cm."cohortId" = ANY($2::uuid[])`;
+    }
+    const rows = await this.dataSource.query(
+      `SELECT cm."cohortId" AS "cohortId",
+              c.id AS "applicationCountryId",
+              c.name AS "applicationCountry"
+         FROM "CohortMembers" cm
+         LEFT JOIN countries c ON c.id = cm.user_cohort_country_id
+        WHERE cm."userId" = $1 ${cohortFilter}`,
+      params
+    );
+    for (const row of rows ?? []) {
+      map.set(row.cohortId, {
+        applicationCountryId: row.applicationCountryId ?? null,
+        applicationCountry: row.applicationCountry ?? null,
+      });
+    }
+    return map;
+  }
+
+  /**
+   * Writes applicationCountry / applicationCountryId onto the user's existing
+   * ES applications for the given cohorts. A missing document is not an
+   * error: it gets the fields from the DB when it is built.
+   */
+  async updateApplicationCountries(
+    userId: string,
+    countries: Map<string, ApplicationCountry>
+  ): Promise<void> {
+    if (!countries || countries.size === 0) {
+      return;
+    }
+    if (await this.skipNonStudent(userId, 'updateApplicationCountries')) {
+      return;
+    }
+    try {
+      await this.elasticsearchService.update(
+        this.indexName,
+        userId,
+        {
+          script: {
+            lang: 'painless',
+            source: UserElasticsearchService.APPLICATION_COUNTRY_SCRIPT,
+            params: {
+              countries: Object.fromEntries(countries),
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        },
+        { retry_on_conflict: 3 }
+      );
+    } catch (error) {
+      if (this.isElasticsearchDocumentMissingError(error)) {
+        return;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Same as updateApplicationCountries() for many users at once (the nightly
+   * reconciliation), through the bulk API in chunks. Users without a
+   * document (non-students, never indexed) fail per item and are skipped.
+   */
+  async bulkUpdateApplicationCountries(
+    byUser: Map<string, Map<string, ApplicationCountry>>
+  ): Promise<{ updated: number; failed: number }> {
+    const userIds = [...byUser.keys()];
+    const chunkSize = 500;
+    const updatedAt = new Date().toISOString();
+    let updated = 0;
+    let failed = 0;
+    for (let i = 0; i < userIds.length; i += chunkSize) {
+      const operations: any[] = [];
+      for (const userId of userIds.slice(i, i + chunkSize)) {
+        operations.push(
+          {
+            update: {
+              _index: this.indexName,
+              _id: userId,
+              retry_on_conflict: 3,
+            },
+          },
+          {
+            script: {
+              lang: 'painless',
+              source: UserElasticsearchService.APPLICATION_COUNTRY_SCRIPT,
+              params: {
+                countries: Object.fromEntries(byUser.get(userId)),
+                updatedAt,
+              },
+            },
+          }
+        );
+      }
+      const response: any = await this.elasticsearchService.bulk(operations);
+      for (const item of response?.items ?? []) {
+        if (item?.update?.error) {
+          failed++;
+        } else {
+          updated++;
+        }
+      }
+    }
+    return { updated, failed };
+  }
 
   /**
    * Whether the user holds the student role, matched on `Roles.code` across
@@ -182,6 +344,7 @@ export class UserElasticsearchService implements OnModuleInit {
               properties: {
                 cohortId: { type: 'keyword' },
                 cohortmemberstatus: { type: 'keyword' },
+                ...UserElasticsearchService.APPLICATION_COUNTRY_MAPPING,
                 formstatus: { type: 'keyword' },
                 completionPercentage: { type: 'float' }, // FIXED: Add completionPercentage field
                 progress: {
@@ -241,6 +404,22 @@ export class UserElasticsearchService implements OnModuleInit {
       this.logger.log(
         `Index ${this.indexName} created successfully with mappings`
       );
+
+      // createIndex() leaves an existing index untouched, so add the
+      // application-country fields to it explicitly. Additive, so it is
+      // safe to repeat on every start-up.
+      try {
+        await this.elasticsearchService.putMapping(this.indexName, {
+          applications: {
+            type: 'nested',
+            properties: UserElasticsearchService.APPLICATION_COUNTRY_MAPPING,
+          },
+        });
+      } catch (mappingError) {
+        this.logger.warn(
+          `Could not add application country mapping to ${this.indexName}: ${mappingError?.message}`
+        );
+      }
     } catch (error) {
       this.logger.error('Failed to initialize Elasticsearch index:', error);
       throw new Error(
@@ -1353,6 +1532,7 @@ export class UserElasticsearchService implements OnModuleInit {
     try {
       const exists = await this.exists(userId);
       let existingCohortMemberStatus;
+      let existingCountry: ApplicationCountry | undefined;
       if (exists) {
         // Fetch the existing application for this cohortId
         const userDoc = await this.elasticsearchService.get(
@@ -1368,8 +1548,37 @@ export class UserElasticsearchService implements OnModuleInit {
           if (existingApp && existingApp.cohortmemberstatus !== undefined) {
             existingCohortMemberStatus = existingApp.cohortmemberstatus;
           }
+          if (existingApp) {
+            existingCountry = {
+              applicationCountryId: existingApp.applicationCountryId ?? null,
+              applicationCountry: existingApp.applicationCountry ?? null,
+            };
+          }
         }
       }
+
+      // The application below replaces the stored one whole, so carry the
+      // application country over: from the caller, else from the DB snapshot
+      // (CohortMembers.user_cohort_country_id), else what ES already held.
+      let country: ApplicationCountry | undefined =
+        application.applicationCountryId !== undefined
+          ? {
+              applicationCountryId: application.applicationCountryId ?? null,
+              applicationCountry: application.applicationCountry ?? null,
+            }
+          : undefined;
+      if (!country && application.cohortId) {
+        try {
+          country = (
+            await this.getApplicationCountries(userId, [application.cohortId])
+          ).get(application.cohortId);
+        } catch (lookupError) {
+          this.logger.warn(
+            `updateApplication: application country lookup failed for ${userId}: ${lookupError?.message}`
+          );
+        }
+      }
+      country = country ?? existingCountry;
 
       // Map form fields to pages structure
       const mappedApplication: IApplication = {
@@ -1381,6 +1590,7 @@ export class UserElasticsearchService implements OnModuleInit {
           application.cohortmemberstatus !== undefined
             ? application.cohortmemberstatus
             : existingCohortMemberStatus,
+        ...(country ?? {}),
         formstatus: application.formstatus || 'inactive',
         progress: {
           pages: {},
