@@ -6,6 +6,7 @@ import { LearnerSnapshot } from "./learner-source.loader";
 import { LearnerSyncError, LearnerSyncService } from "./learner-sync.service";
 
 const USER_ID = "6f1c2a3b-0000-4000-8000-000000000001";
+const PATHWAY_ID = "a0000000-0000-4000-8000-000000000003";
 
 function config(env: Record<string, string> = {}): DevRevSyncConfig {
   const values: Record<string, string> = {
@@ -135,6 +136,7 @@ describe("LearnerSyncService", () => {
         enrollments: [],
         pathways: [
           {
+            pathwayId: PATHWAY_ID,
             pathwayKey: "career_launch",
             pathwayName: "Career Launch",
             status: "WITHDRAWN",
@@ -150,7 +152,7 @@ describe("LearnerSyncService", () => {
     expect(result.pathways).toBe(1);
     expect(writes()[0]).toMatchObject({
       leafType: DevRevLeafType.ELP_PATHWAY,
-      uniqueKey: `ELPP:${USER_ID}:career_launch`,
+      uniqueKey: `ELPP:${USER_ID}:${PATHWAY_ID}`,
       title: `${USER_ID} · Career Launch`,
     });
     expect(writes()[0].fields).toMatchObject({
@@ -273,6 +275,7 @@ describe("LearnerSyncService", () => {
       snapshot({
         pathways: [
           {
+            pathwayId: PATHWAY_ID,
             pathwayKey: "p",
             pathwayName: "P",
             status: "ACTIVE",

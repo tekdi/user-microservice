@@ -52,6 +52,6 @@ export const cohortKeys = (cohortId: string) =>
 export const enrollmentKeys = (userId: string, cohortId: string) =>
   customObjectKeys(DevRevLeafType.ALP_ENROLLMENT, userId, cohortId);
 
-/** ELPP:{userId}:{pathways.key} */
-export const pathwayKeys = (userId: string, pathwayKey: string) =>
-  customObjectKeys(DevRevLeafType.ELP_PATHWAY, userId, pathwayKey);
+/** ELPP:{userId}:{pathways.id}; pathways.key is only sent as pathway_code. */
+export const pathwayKeys = (userId: string, pathwayId: string) =>
+  customObjectKeys(DevRevLeafType.ELP_PATHWAY, userId, pathwayId);

@@ -99,6 +99,7 @@ function typeProblem(field: SchemaField, value: unknown): string | null {
 
 const USER_ID = "6f1c2a3b-0000-4000-8000-000000000001";
 const COHORT_ID = "c0000000-0000-4000-8000-000000000002";
+const PATHWAY_ID = "a0000000-0000-4000-8000-000000000003";
 const REV_USER = "don:identity:dvrv-in-1:devo/x:revu/1";
 const COHORT = "don:core:dvrv-in-1:devo/x:custom_object/aspire_cohort/1";
 
@@ -190,6 +191,7 @@ describe("DevRev schema conformance", () => {
       const payload = buildElpPathway(
         learner,
         {
+          pathwayId: PATHWAY_ID,
           pathwayKey: "career_launch",
           pathwayName: "Career Launch",
           status,

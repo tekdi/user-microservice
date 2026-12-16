@@ -52,7 +52,9 @@ export interface EnrollmentSource {
 }
 
 export interface PathwaySource {
-  /** pathways.key: stable and unique, part of the DevRev key. */
+  /** pathways.id (UUID): part of the DevRev key. */
+  pathwayId: string;
+  /** pathways.key: sent as pathway_code, for display only. */
   pathwayKey: string;
   pathwayName: string;
   /** user_pathways.status: ACTIVE, COMPLETED, WITHDRAWN or INACTIVE. */
@@ -381,8 +383,9 @@ export function buildElpPathway(
   if (status === undefined && pathway.status) onUnknown("status", pathway.status);
   return {
     rev_user: refs.revUserId,
-    external_id: pathwayKeys(src.userId, pathway.pathwayKey).externalId,
+    external_id: pathwayKeys(src.userId, pathway.pathwayId).externalId,
     aspire_user_id: src.userId,
+    pathway_id: pathway.pathwayId,
     pathway_code: pathway.pathwayKey,
     pathway_name: pathway.pathwayName?.trim() || undefined,
     activated_at: toDate(pathway.activatedAt),

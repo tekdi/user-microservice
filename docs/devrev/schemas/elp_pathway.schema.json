@@ -1,6 +1,6 @@
 {
   "type": "tenant_fragment",
-  "description": "WHAT IT IS: One learner's activation of one ELP pathway (e.g. Entrepreneurship, Career Readiness, Further Education). One record = one learner × one pathway. A learner can be in several pathways at once. WHAT IT ANSWERS: Which ELP pathways learners have activated; which pathways each learner is currently in; pathway progress and completion; inactive learners. WHERE IT COMES FROM: Pathway activation and status from the User Service (user pathways); progress and last activity from the LMS (courses linked to the pathway). ELP is not cohort-based, so these records have no cohort. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{pathway_code}; unique_key ELPP:{aspire_user_id}:{pathway_code}. Belongs to one learner (rev_user). Many pathways per learner. HOW TO REPORT ON IT: Use is_current = true for the pathways a learner is in now. Use activated_at for activation trends. Count learners per pathway with pathway_code. WHAT NOT TO DO: Don't use this for ALP participation; use ALP Enrollment. Don't count Inactive or Completed pathways as current; use is_current.",
+  "description": "WHAT IT IS: One learner's activation of one ELP pathway (e.g. Entrepreneurship, Career Readiness, Further Education). One record = one learner × one pathway. A learner can be in several pathways at once. WHAT IT ANSWERS: Which ELP pathways learners have activated; which pathways each learner is currently in; pathway progress and completion; inactive learners. WHERE IT COMES FROM: Pathway activation and status from the User Service (user pathways); progress and last activity from the LMS (courses linked to the pathway). ELP is not cohort-based, so these records have no cohort. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{pathway_id}; unique_key ELPP:{aspire_user_id}:{pathway_id}. Belongs to one learner (rev_user). Many pathways per learner. HOW TO REPORT ON IT: Use is_current = true for the pathways a learner is in now. Use activated_at for activation trends. Count learners per pathway with pathway_id; pathway_code is for display only. WHAT NOT TO DO: Don't use this for ALP participation; use ALP Enrollment. Don't count Inactive or Completed pathways as current; use is_current.",
   "leaf_type": "elp_pathway",
   "leaf_type_display_name": "ELP Pathway",
   "is_custom_leaf_type": true,
@@ -22,7 +22,7 @@
     {
       "name": "external_id",
       "field_type": "tokens",
-      "description": "Lookup key for sync: {aspire_user_id}:{pathway_code}. Unique per learner per pathway.",
+      "description": "Lookup key for sync: {aspire_user_id}:{pathway_id}. Unique per learner per pathway.",
       "is_filterable": true,
       "ui": {
         "display_name": "External ID",
@@ -40,6 +40,16 @@
       "description": "Aspire user ID (UUID) of the learner."
     },
     {
+      "name": "pathway_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Pathway ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire pathway ID (UUID). Part of the key; use to group and count learners per pathway."
+    },
+    {
       "name": "pathway_code",
       "field_type": "tokens",
       "is_filterable": true,
@@ -47,7 +57,7 @@
         "display_name": "Pathway Code",
         "group_name": "Pathway"
       },
-      "description": "Stable identifier of the pathway (e.g. ENTREPRENEURSHIP). Use to group and count learners per pathway."
+      "description": "Readable code of the pathway (e.g. ENTREPRENEURSHIP). For display only; use pathway_id to identify a pathway."
     },
     {
       "name": "pathway_name",

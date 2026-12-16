@@ -22,6 +22,7 @@ import {
 } from "./learner-payloads";
 
 const USER_ID = "6f1c2a3b-0000-4000-8000-000000000001";
+const PATHWAY_ID = "a0000000-0000-4000-8000-000000000003";
 const COHORT_ID = "c0000000-0000-4000-8000-000000000002";
 const REFS = { revUserId: "don:revu/1", cohortId: "don:coht/1" };
 
@@ -56,6 +57,7 @@ function enrollment(
 
 function pathway(overrides: Partial<PathwaySource> = {}): PathwaySource {
   return {
+    pathwayId: PATHWAY_ID,
     pathwayKey: "career_launch",
     pathwayName: "Career Launch",
     status: "ACTIVE",
@@ -351,8 +353,9 @@ describe("learner payloads", () => {
         buildElpPathway(learner(), pathway(), { revUserId: "don:revu/1" })
       ).toEqual({
         rev_user: "don:revu/1",
-        external_id: `${USER_ID}:career_launch`,
+        external_id: `${USER_ID}:${PATHWAY_ID}`,
         aspire_user_id: USER_ID,
+        pathway_id: PATHWAY_ID,
         pathway_code: "career_launch",
         pathway_name: "Career Launch",
         activated_at: "2026-05-01",
