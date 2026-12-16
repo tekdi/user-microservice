@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import jwt_decode from 'jwt-decode';
 import { ReturnResponseBody } from 'src/cohort/dto/cohort.dto';
 import { CohortSearchDto } from 'src/cohort/dto/cohort-search.dto';
@@ -41,6 +41,7 @@ import { User } from 'src/user/entities/user-entity';
 import { FieldValueConverter } from 'src/utils/field-value-converter';
 import { CacheService } from 'src/cache/cache.service';
 import * as crypto from 'crypto';
+import { DevRevSyncQueue } from 'src/devrev-sync/devrev-sync.queue';
 
 @Injectable()
 export class PostgresCohortService {
@@ -72,7 +73,8 @@ export class PostgresCohortService {
     private readonly dataSource: DataSource,
     @InjectRepository(User)
     private usersRepository: Repository<User>,
-    private readonly cacheService: CacheService
+    private readonly cacheService: CacheService,
+    @Optional() private readonly devRevSyncQueue?: DevRevSyncQueue
   ) {}
 
   public async getCohortsDetails(requiredData, res) {
@@ -734,6 +736,8 @@ export class PostgresCohortService {
       }
 
       const response = await this.cohortRepository.save(cohortCreateDto);
+      // Queue only; never throws into the request.
+      this.devRevSyncQueue?.enqueueCohort(response?.cohortId);
       const createFailures = [];
 
       //SAVE  in fieldValues table
@@ -948,6 +952,7 @@ export class PostgresCohortService {
         // save cohort detail in cohort table
         if (Object.keys(updateData).length > 0) {
           response = await this.cohortRepository.update(cohortId, updateData);
+          this.devRevSyncQueue?.enqueueCohort(cohortId);
         }
 
         //SAVE customFields  in fieldValues table
@@ -2294,6 +2299,7 @@ export class PostgresCohortService {
         const affectedrows = await this.cohortRepository.query(query, [
           cohortId,
         ]);
+        this.devRevSyncQueue?.enqueueCohort(cohortId);
         await this.cohortMembersRepository.delete({ cohortId: cohortId });
         await this.fieldValuesRepository.delete({ itemId: cohortId });
 

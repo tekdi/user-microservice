@@ -48,6 +48,14 @@ export class ConnectProfile {
   @Column({ type: "timestamptz", nullable: true })
   leftAt: Date | null;
 
+  /** Leave reason keys (CONNECT_LEAVE_REASONS), 0–2; cleared on re-join */
+  @Column({ type: "varchar", length: 50, array: true, default: () => "'{}'" })
+  leftReasons: string[];
+
+  /** "Other" leave reason text, only when leftReasons has "other" */
+  @Column({ type: "varchar", length: 500, nullable: true })
+  leftReasonOther: string | null;
+
   @Column({ type: "timestamptz", nullable: true })
   suspendedAt: Date | null;
 

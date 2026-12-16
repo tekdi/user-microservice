@@ -1,0 +1,155 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One learner's registration for, and attendance at, one live event: an ALP masterclass or an ELP event. One record = one learner × one event. WHAT IT ANSWERS: Who registered for and attended each event; attendance and no-show rates by event, cohort or programme; which masterclasses and ELP events each learner attended. WHERE IT COMES FROM: Event registration and attendance records, synced when a learner registers, attends, misses or cancels. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{event_id}. Belongs to one learner (rev_user). ALP masterclass records also belong to the learner's ALP Enrollment and the Aspire Cohort for that cohort; ELP event records have no cohort or enrollment. HOW TO REPORT ON IT: Always filter by program first: program = ALP for masterclasses, program = ELP for ELP events. Attendance rate = Attended ÷ (Attended + No-show). Use event_date for timing. WHAT NOT TO DO: Never count ELP events as ALP cohort participation, even for alumni. Don't count Enrolled as attended; Enrolled means registered and the event hasn't happened or attendance isn't recorded yet.",
+  "leaf_type": "event_attendance",
+  "leaf_type_display_name": "Event Attendance",
+  "is_custom_leaf_type": true,
+  "id_prefix": "EVNT",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner (Rev User).",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{event_id}. Unique per learner per event.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner."
+    },
+    {
+      "name": "program",
+      "field_type": "enum",
+      "allowed_values": [
+        "ALP",
+        "ELP"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Program",
+        "group_name": "Keys"
+      },
+      "description": "Programme the event belongs to. ALP = masterclass for an ALP cohort; ELP = ELP event. Filter on this before any reporting."
+    },
+    {
+      "name": "aspire_cohort",
+      "field_type": "id",
+      "id_type": [
+        "custom_object.aspire_cohort"
+      ],
+      "is_filterable": true,
+      "description": "The Aspire Cohort of the masterclass (program = ALP). Use it to filter and group masterclass attendance by cohort. Empty for ELP events, which are not cohort-based.",
+      "ui": {
+        "display_name": "Aspire Cohort",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "alp_enrollment",
+      "field_type": "id",
+      "id_type": [
+        "custom_object.alp_enrollment"
+      ],
+      "ui": {
+        "display_name": "ALP Enrollment",
+        "group_name": "Keys"
+      },
+      "description": "The learner's ALP Enrollment for the masterclass's cohort. Empty for ELP events."
+    },
+    {
+      "name": "event_type",
+      "field_type": "enum",
+      "allowed_values": [
+        "Masterclass",
+        "ELP Event",
+        "Other"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Event Type",
+        "group_name": "Event"
+      },
+      "description": "Kind of event. Masterclass = ALP masterclass (counts toward the masterclass requirement); ELP Event = ELP session; Other = any other event."
+    },
+    {
+      "name": "event_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Event ID",
+        "group_name": "Event"
+      },
+      "description": "Stable identifier of the event. Use to group all learners' records for one event."
+    },
+    {
+      "name": "event_name",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Event Name",
+        "group_name": "Event"
+      },
+      "description": "Event title (e.g. Leading with Purpose)."
+    },
+    {
+      "name": "event_date",
+      "field_type": "date",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Event Date",
+        "group_name": "Event"
+      },
+      "description": "Date the event takes place."
+    },
+    {
+      "name": "attendance_status",
+      "field_type": "enum",
+      "allowed_values": [
+        "Enrolled",
+        "Attended",
+        "No-show",
+        "Cancelled"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Attendance",
+        "group_name": "Attendance"
+      },
+      "description": "Enrolled = registered, event not yet held or attendance not recorded; Attended = attended; No-show = registered but did not attend; Cancelled = registration cancelled."
+    },
+    {
+      "name": "attended_minutes",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Minutes Attended",
+        "group_name": "Attendance"
+      },
+      "description": "Minutes the learner attended. Empty when not attended or not tracked."
+    }
+  ],
+  "deleted_fields": [
+    "learner_profile"
+  ]
+}

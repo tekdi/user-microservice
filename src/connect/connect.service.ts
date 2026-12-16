@@ -16,6 +16,8 @@ import {
   CONNECT_CACHE,
   CONNECT_CLIENT_LIMITS,
   CONNECT_CURRENT_STATUSES,
+  CONNECT_LEAVE_OTHER_REASON,
+  CONNECT_LEAVE_REASONS,
   CONNECT_ERRORS,
   CONNECT_LIMITS,
   CONNECT_REPORT_REASONS,
@@ -31,6 +33,7 @@ import {
 } from "./connect-enrichment.service";
 import { JoinConnectDto } from "./dto/join-connect.dto";
 import { UpdateConnectProfileDto } from "./dto/update-connect-profile.dto";
+import { LeaveConnectDto } from "./dto/leave-connect.dto";
 import { ConnectListDto } from "./dto/connect-list.dto";
 import { LinkedinClickDto } from "./dto/linkedin-click.dto";
 import { ConnectReportDto } from "./dto/connect-report.dto";
@@ -228,6 +231,8 @@ export class ConnectService {
           ...r,
           detailsRequired: true,
         })),
+        // Leave dialog (A9); requiresText marks "Other"
+        leaveReasons: CONNECT_LEAVE_REASONS,
         limits: CONNECT_CLIENT_LIMITS,
         // same rule the API applies to linkedinUrl; use as new RegExp(p, "i")
         linkedinUrlPattern: LINKEDIN_PROFILE_REGEX.source,
@@ -279,6 +284,8 @@ export class ConnectService {
            "about" = EXCLUDED."about",
            "joinedAt" = now(),
            "leftAt" = NULL,
+           "leftReasons" = '{}',
+           "leftReasonOther" = NULL,
            "updatedAt" = now()
          WHERE connect_profiles."status" <> 'SUSPENDED'
          RETURNING *`,
@@ -770,15 +777,36 @@ export class ConnectService {
   // ---------------------------------------------------------------------
   // A9. PATCH /connect/me/leave
   // ---------------------------------------------------------------------
-  async leave(userId: string, tenantId: string, response: Response) {
+  async leave(
+    userId: string,
+    tenantId: string,
+    dto: LeaveConnectDto,
+    response: Response
+  ) {
     const apiId = APIID.CONNECT_LEAVE;
     try {
+      // Keys are checked by the DTO (known, unique, at most 2)
+      const leftReasons = dto?.leftReasons ?? [];
+      const pickedOther = leftReasons.includes(CONNECT_LEAVE_OTHER_REASON);
+      const otherText = dto?.leftReasonOther || null;
+      if (pickedOther && !otherText) {
+        return this.fail(
+          response,
+          apiId,
+          CONNECT_ERRORS.LEAVE_OTHER_REQUIRED,
+          HttpStatus.BAD_REQUEST
+        );
+      }
+
       const rows = await this.dataSource.query(
         `UPDATE connect_profiles
-            SET "status" = 'LEFT', "leftAt" = now(), "updatedAt" = now()
+            SET "status" = 'LEFT', "leftAt" = now(),
+                "leftReasons" = $2::varchar[], "leftReasonOther" = $3,
+                "updatedAt" = now()
           WHERE "userId" = $1 AND "status" = 'ACTIVE'
           RETURNING "leftAt"`,
-        [userId]
+        // the text is kept only with "Other"
+        [userId, leftReasons, pickedOther ? otherText : null]
       );
       if (!rows.length) {
         return this.fail(
@@ -1295,6 +1323,8 @@ export class ConnectService {
     );
     const limitParam = params.add(take);
     const offsetParam = params.add(skip);
+    // leave answers: left_members export only
+    const leaveColumns = left ? ` cp."leftReasons", cp."leftReasonOther",` : "";
 
     const rows = await this.dataSource.query(
       `WITH page AS (
@@ -1315,7 +1345,7 @@ export class ConnectService {
          cp."status"                                  AS "connectStatus",
          cp."termsAcceptedAt",
          cp."joinedAt",
-         cp."leftAt",
+         cp."leftAt",${leaveColumns}
          cp."suspendedAt",
          cp."headline",
          cp."linkedinUrl",
@@ -1387,6 +1417,14 @@ export class ConnectService {
       ...row,
       currentStatus:
         REPORT_STATUS_LABELS[row.currentStatus] ?? row.currentStatus,
+      ...(left && {
+        // keys → labels, in the dialog's order
+        leftReasons: CONNECT_LEAVE_REASONS.filter((r) =>
+          (row.leftReasons ?? []).includes(r.key)
+        )
+          .map((r) => r.label)
+          .join(", "),
+      }),
     }));
   }
 

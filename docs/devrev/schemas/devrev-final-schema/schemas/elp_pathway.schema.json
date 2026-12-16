@@ -1,0 +1,121 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One learner's activation of one ELP pathway (e.g. Entrepreneurship, Career Readiness, Further Education). One record = one learner × one pathway. A learner can be in several pathways at once. WHAT IT ANSWERS: Which ELP pathways learners have activated; which pathways each learner is currently in; pathway progress and completion; inactive learners. WHERE IT COMES FROM: Pathway activation and status from the User Service (user pathways); progress and last activity from the LMS (courses linked to the pathway). ELP is not cohort-based, so these records have no cohort. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{pathway_code}; unique_key ELPP:{aspire_user_id}:{pathway_code}. Belongs to one learner (rev_user). Many pathways per learner. HOW TO REPORT ON IT: Use is_current = true for the pathways a learner is in now. Use activated_at for activation trends. Count learners per pathway with pathway_code. WHAT NOT TO DO: Don't use this for ALP participation; use ALP Enrollment. Don't count Inactive or Completed pathways as current; use is_current.",
+  "leaf_type": "elp_pathway",
+  "leaf_type_display_name": "ELP Pathway",
+  "is_custom_leaf_type": true,
+  "id_prefix": "ELPP",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner in this pathway (Rev User).",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{pathway_code}. Unique per learner per pathway.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner."
+    },
+    {
+      "name": "pathway_code",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Pathway Code",
+        "group_name": "Pathway"
+      },
+      "description": "Stable identifier of the pathway (e.g. ENTREPRENEURSHIP). Use to group and count learners per pathway."
+    },
+    {
+      "name": "pathway_name",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Pathway Name",
+        "group_name": "Pathway"
+      },
+      "description": "Display name of the pathway (e.g. Entrepreneurship)."
+    },
+    {
+      "name": "activated_at",
+      "field_type": "date",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Activated On",
+        "group_name": "Pathway"
+      },
+      "description": "Date the learner activated this pathway. Use for activation trends."
+    },
+    {
+      "name": "status",
+      "field_type": "enum",
+      "allowed_values": [
+        "Active",
+        "Completed",
+        "Inactive"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Status",
+        "group_name": "Pathway"
+      },
+      "description": "Pathway status for this learner. Active = currently taking the pathway; Completed = finished it; Inactive = stopped or withdrawn."
+    },
+    {
+      "name": "is_current",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Currently In Pathway",
+        "group_name": "Pathway"
+      },
+      "description": "True for the pathways the learner is currently in. Use this, not status alone, for 'which pathways are learners in now'."
+    },
+    {
+      "name": "progress",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Progress",
+        "group_name": "Pathway",
+        "unit": "%"
+      },
+      "description": "Pathway course progress, 0 to 100 (%): completed lessons ÷ total lessons across the pathway's courses."
+    },
+    {
+      "name": "last_activity_at",
+      "field_type": "timestamp",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Last Activity",
+        "group_name": "Pathway"
+      },
+      "description": "Most recent learning activity in this pathway's courses. Use to find inactive learners."
+    }
+  ],
+  "deleted_fields": [
+    "learner_profile"
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One learner's answer to one question within an ALP assignment. One record = one learner × one cohort × one assignment × one question. Cohorts can have different numbers of questions for the same assignment, so the number of responses per assignment varies. WHAT IT ANSWERS: What a learner wrote for a given question; per-question AI scores and feedback; how learners answered the same question; themes across answers. WHERE IT COMES FROM: Assessment Service, synced when the learner saves or edits an answer and when the AI agent scores it. Only questions answered by the learner exist; unanswered questions have no record. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{cohort}:{testId}:Q{n}. Belongs to one ALP Assignment (alp_assignment) and one learner (rev_user). Its cohort is the parent assignment's aspire_cohort. Many responses per assignment. HOW TO REPORT ON IT: Use question_number with assignment_code (or assignment_name within one cohort) to group answers to the same question. Check the parent ALP Assignment's submitted flag before treating an answer as final; answers on drafts can change. WHAT NOT TO DO: Don't count responses as submissions; use ALP Assignment. Don't compare question_number across cohorts without checking question_text; question order and wording can change between cohorts.",
+  "leaf_type": "alp_assignment_response",
+  "leaf_type_display_name": "ALP Assignment Response",
+  "is_custom_leaf_type": true,
+  "id_prefix": "ARSP",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner who wrote this answer (Rev User).",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "alp_assignment",
+      "field_type": "id",
+      "id_type": [
+        "custom_object.alp_assignment"
+      ],
+      "ui": {
+        "display_name": "Assignment",
+        "group_name": "Keys"
+      },
+      "description": "The ALP Assignment (submission) this answer belongs to."
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{cohort}:{testId}:Q{n}. Unique per learner, test and question.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner."
+    },
+    {
+      "name": "assignment_code",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Assignment Code",
+        "group_name": "Keys"
+      },
+      "description": "Identifier for the assignment that stays the same across cohorts (copied from the parent assignment). May be empty until codes are assigned."
+    },
+    {
+      "name": "assignment_name",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Assignment Name",
+        "group_name": "Keys"
+      },
+      "description": "Assignment title in that cohort's course (copied from the parent assignment). The cohort itself is on the parent ALP Assignment (aspire_cohort)."
+    },
+    {
+      "name": "question_number",
+      "field_type": "int",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Question #",
+        "group_name": "Question"
+      },
+      "description": "Position of the question in this cohort's version of the assignment, starting at 1."
+    },
+    {
+      "name": "question_text",
+      "field_type": "text",
+      "ui": {
+        "display_name": "Question",
+        "group_name": "Question"
+      },
+      "description": "The exact question wording this cohort was shown."
+    },
+    {
+      "name": "answer",
+      "field_type": "rich_text",
+      "ui": {
+        "display_name": "Answer",
+        "group_name": "Answer"
+      },
+      "description": "The learner's answer. Text answers as written; file answers as a link."
+    },
+    {
+      "name": "ai_score",
+      "field_type": "double",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "AI Score (this question)",
+        "group_name": "AI Review"
+      },
+      "description": "AI review score for this answer, 0 to 10 (higher is better). Empty until the AI review of this answer is complete."
+    },
+    {
+      "name": "ai_feedback",
+      "field_type": "rich_text",
+      "ui": {
+        "display_name": "AI Feedback (this question)",
+        "group_name": "AI Review"
+      },
+      "description": "AI review feedback for this answer: headline, strengths, growth areas and next steps. Empty until the AI review is complete."
+    }
+  ],
+  "deleted_fields": [
+    "learner_profile",
+    "aspire_cohort"
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One learner's submission of one ALP assignment (reflection or weekly synthesis) in one cohort, including drafts. One record = one learner × one cohort × one assignment. WHAT IT ANSWERS: Who has or hasn't submitted an assignment; submission rates by cohort, week or assignment; partial or draft submissions; overall AI review scores and feedback. WHERE IT COMES FROM: Assessment Service, synced when a learner saves or submits an assignment and when the AI agent scores it. Only tests flagged for sync are included. HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{cohort}:{testId}; each cohort has its own copy of a test. Belongs to one learner (rev_user), one ALP Enrollment and one Aspire Cohort (same cohort). Has one ALP Assignment Response per answered question; the answers themselves are there. HOW TO REPORT ON IT: Count only submitted = true as submissions; submitted = false are drafts. Use submitted_at for submission timing. To compare the same assignment across cohorts use assignment_code, not assignment_name. ai_score is the overall score, 0 to 10. WHAT NOT TO DO: Don't read answers from this object; use ALP Assignment Response. Don't count drafts as submissions. Don't compare question_count across cohorts as a learner measure; it reflects course design.",
+  "leaf_type": "alp_assignment",
+  "leaf_type_display_name": "ALP Assignment",
+  "is_custom_leaf_type": true,
+  "id_prefix": "ASGN",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner who made this submission (Rev User).",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{cohort}:{testId}. Unique per learner, cohort and test.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner."
+    },
+    {
+      "name": "aspire_cohort",
+      "field_type": "id",
+      "id_type": [
+        "custom_object.aspire_cohort"
+      ],
+      "is_filterable": true,
+      "description": "The Aspire Cohort this submission belongs to. Use it to filter and group by cohort, and to reach cohort details: name, programme, year, intake number, status and dates.",
+      "ui": {
+        "display_name": "Aspire Cohort",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "alp_enrollment",
+      "field_type": "id",
+      "id_type": [
+        "custom_object.alp_enrollment"
+      ],
+      "ui": {
+        "display_name": "ALP Enrollment",
+        "group_name": "Keys"
+      },
+      "description": "The learner's ALP Enrollment for the same cohort."
+    },
+    {
+      "name": "assignment_code",
+      "field_type": "tokens",
+      "description": "Identifier for the assignment that stays the same across cohorts. Use it, not assignment_name, to compare one assignment across cohorts. May be empty until codes are assigned.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Assignment Code",
+        "group_name": "Assignment"
+      }
+    },
+    {
+      "name": "assignment_name",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Assignment Name",
+        "group_name": "Assignment"
+      },
+      "description": "Assignment title as shown in that cohort's course (e.g. Assignment 11.1 – Weekly Synthesis: Personal SMART Goal). Titles can differ between cohorts."
+    },
+    {
+      "name": "week",
+      "field_type": "int",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Week",
+        "group_name": "Assignment"
+      },
+      "description": "Programme week the assignment belongs to (the module's position in the course), 1 to 5."
+    },
+    {
+      "name": "question_count",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Questions in Assignment",
+        "group_name": "Assignment"
+      },
+      "description": "Number of questions in this cohort's version of the assignment. Can differ between cohorts for the same assignment."
+    },
+    {
+      "name": "questions_answered",
+      "field_type": "int",
+      "ui": {
+        "display_name": "Questions Answered",
+        "group_name": "Submission"
+      },
+      "description": "Number of questions the learner has answered. Lower than question_count means a partial submission."
+    },
+    {
+      "name": "submitted",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Submitted",
+        "group_name": "Submission"
+      },
+      "description": "True once the learner formally submitted. False means a saved draft. Only true counts as a submission."
+    },
+    {
+      "name": "submitted_at",
+      "field_type": "timestamp",
+      "ui": {
+        "display_name": "Submitted At",
+        "group_name": "Submission"
+      },
+      "description": "When the learner submitted. Empty for drafts. Use for submission timing and deadlines."
+    },
+    {
+      "name": "submission_text",
+      "field_type": "rich_text",
+      "ui": {
+        "display_name": "Submission (legacy)",
+        "group_name": "Submission"
+      },
+      "description": "Not used. Answers are stored on ALP Assignment Response, one record per question."
+    },
+    {
+      "name": "ai_score",
+      "field_type": "double",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "AI Agent Score (overall)",
+        "group_name": "AI Review"
+      },
+      "description": "Overall AI review score for the submission, 0 to 10 (higher is better): the average of the per-question scores. Empty for drafts and until the AI review is complete."
+    },
+    {
+      "name": "ai_feedback",
+      "field_type": "rich_text",
+      "ui": {
+        "display_name": "AI Agent Feedback (overall)",
+        "group_name": "AI Review"
+      },
+      "description": "Overall AI review feedback: the per-question feedback headlines, one line per question. Empty for drafts and until the AI review is complete."
+    }
+  ],
+  "deleted_fields": [
+    "learner_profile"
+  ]
+}

@@ -37,6 +37,7 @@ import { CountriesModule } from './countries/countries.module';
 import { ContentModule } from './content/content.module';
 import { ReferralsModule } from './referrals/referrals.module';
 import { AspireLeadersSpecificModule } from './aspire-leaders-specific/aspire-leaders-specific.module';
+import { DevRevSyncModule } from './devrev-sync/devrev-sync.module';
 import { ConnectModule } from './connect/connect.module';
 
 /**
@@ -98,6 +99,7 @@ import { ConnectModule } from './connect/connect.module';
     ContentModule,
     ReferralsModule,
     AspireLeadersSpecificModule,
+    DevRevSyncModule, // DevRev sync of learners; off unless DEVREV_SYNC_ENABLED=true
     ConnectModule,
   ],
   controllers: [AppController, HealthController],

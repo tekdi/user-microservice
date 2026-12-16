@@ -1,0 +1,197 @@
+{
+  "type": "tenant_fragment",
+  "description": "WHAT IT IS: One ELP learner's response to one round of the ELP longitudinal survey, run every 6 months. One record = one learner × one survey round. WHAT IT ANSWERS: Graduates' current status, income and financial change, interests, recent activities, goals, network access, leadership self-view, and how much Aspire contributed to their progress; how these change between rounds. WHERE IT COMES FROM: ELP longitudinal survey responses. Covers learners in ELP only (ELP is one shared bucket, not cohort-based). HOW IT IS IDENTIFIED AND LINKED: external_id = {aspire_user_id}:{survey_round}; survey_round looks like 2026-H1 (first half of 2026). Belongs to one learner (rev_user). Many responses per learner, one per round. HOW TO REPORT ON IT: Filter or group by survey_round to compare rounds; use submitted_at for timing. For change over time, compare the same learner's responses across rounds. WHAT NOT TO DO: Don't mix rounds when reporting a point-in-time figure. Don't treat these as ALP end-of-programme survey results; those are on ALP Enrollment (eop_* fields).",
+  "leaf_type": "elp_survey_response",
+  "leaf_type_display_name": "ELP Survey Response",
+  "is_custom_leaf_type": true,
+  "id_prefix": "ELPS",
+  "fields": [
+    {
+      "name": "rev_user",
+      "field_type": "id",
+      "id_type": [
+        "revu"
+      ],
+      "is_filterable": true,
+      "description": "The learner who answered (Rev User).",
+      "ui": {
+        "display_name": "Learner (Rev User)",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "external_id",
+      "field_type": "tokens",
+      "description": "Lookup key for sync: {aspire_user_id}:{survey_round}. Unique per learner per round.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "External ID",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "aspire_user_id",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire User ID",
+        "group_name": "Keys"
+      },
+      "description": "Aspire user ID (UUID) of the learner."
+    },
+    {
+      "name": "survey_round",
+      "field_type": "tokens",
+      "description": "Survey round, formatted {year}-H{half} (e.g. 2026-H1 = first half of 2026). Use to compare rounds.",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Survey Round",
+        "group_name": "Keys"
+      }
+    },
+    {
+      "name": "submitted_at",
+      "field_type": "date",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Submitted On",
+        "group_name": "Keys"
+      },
+      "description": "Date the learner submitted this response."
+    },
+    {
+      "name": "primary_status",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Primary Current Status",
+        "group_name": "Status & Income"
+      },
+      "description": "Answer to: Which of the following best describes your primary current status?"
+    },
+    {
+      "name": "generating_income",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Generating Income",
+        "group_name": "Status & Income"
+      },
+      "description": "Answer to: Are you currently generating any income from work, side hustles or other business activities? True = yes."
+    },
+    {
+      "name": "financial_change_6mo",
+      "field_type": "enum",
+      "allowed_values": [
+        "Improved",
+        "Stayed the same",
+        "Worsened"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Financial Situation vs 6 Months Ago",
+        "group_name": "Status & Income"
+      },
+      "description": "Answer to: Compared to 6 months ago, has your financial situation improved, worsened, or stayed the same?"
+    },
+    {
+      "name": "domain_interest",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Domain of Interest",
+        "group_name": "Goals"
+      },
+      "description": "Answer to: Which domain are you most interested in?"
+    },
+    {
+      "name": "activities_past_6mo",
+      "field_type": "array",
+      "base_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Activities in Past 6 Months",
+        "group_name": "Goals"
+      },
+      "description": "Answer to: In the past 6 months, which of the following have you done? (multiple choice; one value per activity selected)"
+    },
+    {
+      "name": "primary_goal_6mo",
+      "field_type": "text",
+      "ui": {
+        "display_name": "Primary Goal for Next 6 Months",
+        "group_name": "Goals"
+      },
+      "description": "Answer to: What is your primary goal for the next 6 months to improve your education, employment, or income? (free text)"
+    },
+    {
+      "name": "aspire_contribution",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Aspire Contribution to Progress",
+        "group_name": "Aspire Impact"
+      },
+      "description": "Answer to: To what extent, if at all, has Aspire Institute contributed to your progress toward your education, career, or income goals?"
+    },
+    {
+      "name": "attributed_outcome",
+      "field_type": "rich_text",
+      "ui": {
+        "display_name": "Outcome Attributed to Aspire",
+        "group_name": "Aspire Impact"
+      },
+      "description": "Answer to: What is one outcome or opportunity (e.g. education, job, skill, or connection) you achieved that you would attribute to Aspire? What specific aspect of Aspire helped you achieve it? (free text)"
+    },
+    {
+      "name": "would_achieve_without_aspire",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Would Achieve Without Aspire",
+        "group_name": "Aspire Impact"
+      },
+      "description": "Answer to: Thinking about the outcome or opportunity you described above, do you think you would still have achieved it without Aspire?"
+    },
+    {
+      "name": "has_support_access",
+      "field_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Access to Support Network",
+        "group_name": "Network"
+      },
+      "description": "Answer to: Do you currently have access to people who can support your growth (mentors, peers, professional networks)?"
+    },
+    {
+      "name": "new_connection_6mo",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "New Meaningful Connection (6 mo)",
+        "group_name": "Network"
+      },
+      "description": "Answer to: In the past 6 months, have you gained a meaningful new connection (mentors, peers, professional networks) from the Aspire community that supports your career or education goals? True = yes."
+    },
+    {
+      "name": "leader_self_view",
+      "field_type": "enum",
+      "allowed_values": [
+        "Strongly disagree",
+        "Disagree",
+        "Neutral",
+        "Agree",
+        "Strongly agree"
+      ],
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Sees Self as Change-Making Leader",
+        "group_name": "Leadership"
+      },
+      "description": "Agreement with: I see myself as a leader who can create positive change beyond my own personal goals (e.g. in my community, workplace, or field)."
+    }
+  ],
+  "deleted_fields": [
+    "learner_profile"
+  ]
+}

@@ -49,6 +49,52 @@ export const CONNECT_CURRENT_STATUSES = [
 export const CONNECT_CURRENT_STATUS_KEYS: string[] =
   CONNECT_CURRENT_STATUSES.map((s) => s.key);
 
+/**
+ * "What is your main reason for leaving Aspire Connect?" (pick 1–2).
+ * Fixed list kept in code, stored as keys on connect_profiles.leftReasons.
+ * requiresText: the "Other" text (leftReasonOther) is required.
+ */
+export const CONNECT_LEAVE_OTHER_REASON = "other";
+export const CONNECT_LEAVE_REASONS = [
+   {
+    key: "I did not find relevant or suitable connections.",
+    label: "I did not find relevant or suitable connections.",
+  },
+  {
+    key: "I have already made the connections I was looking for.",
+    label: "I have already made the connections I was looking for.",
+  },
+  {
+    key: "I did not find the platform easy to navigate or use.",
+    label: "I did not find the platform easy to navigate or use.",
+  },
+  {
+    key: "I did not receive responses from people I reached out to.",
+    label: "I did not receive responses from people I reached out to.",
+  },
+  {
+    key: "I did not find enough active members on the platform.",
+    label: "I did not find enough active members on the platform.",
+  },
+  {
+    key: "I prefer using other networking platforms.",
+    label: "I prefer using other networking platforms.",
+  },
+  {
+    key: "I have privacy or safety concerns.",
+    label: "I have privacy or safety concerns.",
+  },
+  {
+    key: "I no longer have the time or interest in networking.",
+    label: "I no longer have the time or interest in networking.",
+  },
+
+  { key: CONNECT_LEAVE_OTHER_REASON, label: "Other" },
+].map((r) => ({ ...r, requiresText: r.key === CONNECT_LEAVE_OTHER_REASON }));
+export const CONNECT_LEAVE_REASON_KEYS: string[] = CONNECT_LEAVE_REASONS.map(
+  (r) => r.key
+);
+
 export const CONNECT_REPORT_REASONS = [
   { key: "harassment", label: "Harassment or inappropriate behavior" },
   { key: "spam", label: "Spam or unwanted contact" },
@@ -104,6 +150,10 @@ export const CONNECT_LIMITS = {
   REPORT_EXPORT_DEFAULT_LIMIT: 100,
   REPORT_EXPORT_MAX_LIMIT: 1000,
   REPORT_EXPORT_MAX_COUNTRIES: 300,
+  /** Leave dialog: 1–2 reasons (the API also accepts none, for older apps) */
+  LEAVE_REASON_MIN: 1,
+  LEAVE_REASON_MAX: 2,
+  LEAVE_REASON_OTHER_MAX: 500,
 } as const;
 
 /**
@@ -124,6 +174,9 @@ export const CONNECT_CLIENT_LIMITS = {
   searchMinChars: CONNECT_LIMITS.SEARCH_MIN_CHARS,
   reportSubjectMax: CONNECT_LIMITS.REPORT_SUBJECT_MAX,
   reportDetailsMax: CONNECT_LIMITS.REPORT_DETAILS_MAX,
+  leaveReasonMin: CONNECT_LIMITS.LEAVE_REASON_MIN,
+  leaveReasonMax: CONNECT_LIMITS.LEAVE_REASON_MAX,
+  leaveReasonOtherMax: CONNECT_LIMITS.LEAVE_REASON_OTHER_MAX,
 } as const;
 
 /** Roles (Roles.code, per tenant) allowed to call /connect/admin/* */
@@ -204,6 +257,10 @@ export const CONNECT_ERRORS = {
     code: "CONNECT_REQUIRED_FIELD",
     message:
       'About yourself, LinkedIn URL, career domain, status and "Open to" can\'t be removed',
+  },
+  LEAVE_OTHER_REQUIRED: {
+    code: "CONNECT_LEAVE_OTHER_REQUIRED",
+    message: 'Please tell us your reason for leaving under "Other"',
   },
   NOTHING_TO_UPDATE: {
     code: "CONNECT_NOTHING_TO_UPDATE",
