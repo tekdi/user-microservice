@@ -67,7 +67,7 @@ export class LearnerSourceLoader {
       // per pathway, so take the current one, else the most recent.
       this.dataSource.query(
         `SELECT DISTINCT ON (UP.pathway_id)
-                P."key" AS "pathwayKey", P."name" AS "pathwayName",
+                P.id AS "pathwayId", P."key" AS "pathwayKey", P."name" AS "pathwayName",
                 UP.status, UP.is_active AS "isActive", UP.activated_at AS "activatedAt"
            FROM public.user_pathways UP
            JOIN public.pathways P ON P.id = UP.pathway_id
@@ -118,6 +118,7 @@ export class LearnerSourceLoader {
         createdAt: m.createdAt,
       })),
       pathways: (pathways as any[]).map((p) => ({
+        pathwayId: p.pathwayId,
         pathwayKey: p.pathwayKey,
         pathwayName: p.pathwayName,
         status: p.status,

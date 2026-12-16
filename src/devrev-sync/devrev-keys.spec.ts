@@ -9,6 +9,7 @@ import { DevRevLeafType } from "./entities/devrev-sync.entity";
 
 const USER_ID = "6f1c2a3b-0000-4000-8000-000000000001";
 const COHORT_ID = "c0000000-0000-4000-8000-000000000002";
+const PATHWAY_ID = "a0000000-0000-4000-8000-000000000003";
 
 describe("devrevKeys", () => {
   it("builds every record's keys from IDs", () => {
@@ -21,9 +22,9 @@ describe("devrevKeys", () => {
       externalId: `${USER_ID}:${COHORT_ID}`,
       uniqueKey: `ALPE:${USER_ID}:${COHORT_ID}`,
     });
-    expect(pathwayKeys(USER_ID, "career_launch")).toEqual({
-      externalId: `${USER_ID}:career_launch`,
-      uniqueKey: `ELPP:${USER_ID}:career_launch`,
+    expect(pathwayKeys(USER_ID, PATHWAY_ID)).toEqual({
+      externalId: `${USER_ID}:${PATHWAY_ID}`,
+      uniqueKey: `ELPP:${USER_ID}:${PATHWAY_ID}`,
     });
   });
 
