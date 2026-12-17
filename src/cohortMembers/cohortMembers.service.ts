@@ -765,6 +765,8 @@ ON CM."userId" = U."userId" ${whereCase}`;
   U."username", 
   U."firstName", 
   U."middleName", 
+  U."dob",
+  U."gender",
   U."lastName", 
   R."name" AS role, 
   U."mobile",

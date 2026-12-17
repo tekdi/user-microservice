@@ -553,13 +553,14 @@ export class FieldsService {
       let error = "";
 
       Object.keys(fieldsUpdateDto).forEach((e) => {
-        if (fieldsUpdateDto[e] && fieldsUpdateDto[e] !== "") {
+        const value = fieldsUpdateDto[e];
+        if (value !== undefined && value !== null && value !== "") {
           if (e === "render") {
-            fieldsData[e] = fieldsUpdateDto[e];
-          } else if (Array.isArray(fieldsUpdateDto[e])) {
-            fieldsData[e] = JSON.stringify(fieldsUpdateDto[e]);
+            fieldsData[e] = value;
+          } else if (Array.isArray(value)) {
+            fieldsData[e] = JSON.stringify(value);
           } else {
-            fieldsData[e] = fieldsUpdateDto[e];
+            fieldsData[e] = value;
           }
         }
       });
@@ -578,16 +579,6 @@ export class FieldsService {
         fieldsData.fieldParams.options &&
         getSourceDetails.sourceDetails.source == "table"
       ) {
-        if (!this.isValidSqlIdentifier(getSourceDetails.sourceDetails.table)) {
-          return APIResponse.error(
-            response,
-            apiId,
-            "BAD_REQUEST",
-            `Error: Invalid source table name.`,
-            HttpStatus.BAD_REQUEST
-          );
-        }
-
         for (const sourceFieldName of fieldsData.fieldParams.options) {
           if (
             getSourceDetails.dependsOn &&
@@ -598,30 +589,17 @@ export class FieldsService {
           }
 
           // check options exits in source table column or not
-          const query = `SELECT "name", "value"
-          FROM public.${getSourceDetails.sourceDetails.table}
-          WHERE value = $1
+          const query = `SELECT "name", "value" 
+          FROM public.${getSourceDetails.sourceDetails.table} 
+          WHERE value = '${sourceFieldName["value"]}' 
           GROUP BY  "name", "value"`;
 
           const checkSourceData = await this.fieldsValuesRepository.query(
-            query,
-            [sourceFieldName["value"]]
+            query
           );
 
-          //If code is not exist in db
+          //If code does not exist in db, create the record
           if (checkSourceData.length === 0) {
-            //If code is not exist in db and isCreate flag is false
-            if (!fieldsData.fieldParams.isCreate) {
-              return APIResponse.error(
-                response,
-                apiId,
-                "BAD_REQUEST",
-                `Error: This code '${sourceFieldName["value"]}' does not exist in the '${getSourceDetails.sourceDetails.table}' table.`,
-                HttpStatus.BAD_REQUEST
-              );
-            }
-
-            // If not exist and isCreate is true, create the record
             await this.createSourceDetailsTableFields(
               getSourceDetails.sourceDetails.table,
               sourceFieldName["name"],
@@ -631,18 +609,7 @@ export class FieldsService {
               getSourceDetails.dependsOn
             );
           } else {
-            //If code is exist in db and isCreate flag is true
-            if (fieldsData.fieldParams.isCreate) {
-              return APIResponse.error(
-                response,
-                apiId,
-                "CONFLICT",
-                `Error: This code '${sourceFieldName["value"]}' already exists for '${checkSourceData[0].name}' in the '${getSourceDetails.sourceDetails.table}' table.`,
-                HttpStatus.CONFLICT
-              );
-            }
-
-            // If exist and isCreate is false, update the record
+            // If code exists in db, update the record
             await this.updateSourceDetailsTableFields(
               getSourceDetails.sourceDetails.table,
               sourceFieldName["name"],
@@ -653,47 +620,6 @@ export class FieldsService {
           }
         }
         delete fieldsData.fieldParams;
-      }
-
-      //Update data in field params
-      if (
-        getSourceDetails.sourceDetails &&
-        getSourceDetails.sourceDetails.source == "fieldparams"
-      ) {
-        for (const sourceFieldName of fieldsData.fieldParams.options) {
-          //Store those fields is depends on another fields but did not provide controlling field foreign key
-          if (
-            fieldsData.dependsOn &&
-            (!sourceFieldName["controllingfieldfk"] ||
-              sourceFieldName["controllingfieldfk"] === "")
-          ) {
-            storeWithoutControllingField.push(sourceFieldName["name"]);
-          }
-
-          // check options exits in fieldParams column or not
-          const query = `SELECT COUNT(*) FROM public."Fields" WHERE "fieldId"=$1 AND "fieldParams" -> 'options' @> $2::jsonb`;
-          const checkSourceData = await this.fieldsRepository.query(query, [
-            fieldId,
-            JSON.stringify([{ value: sourceFieldName["value"] }]),
-          ]);
-
-          //If fields is not present then create a new options
-          if (checkSourceData[0].count == 0) {
-            const addFieldParamsValue = await this.addOptionsInFieldParams(
-              fieldId,
-              sourceFieldName
-            );
-            if (addFieldParamsValue !== true) {
-              return APIResponse.error(
-                response,
-                apiId,
-                "Internal Server Error",
-                `Error : ${addFieldParamsValue}`,
-                HttpStatus.INTERNAL_SERVER_ERROR
-              );
-            }
-          }
-        }
       }
 
       //If fields is depends on another fields but did not provide controlling field foreign key
@@ -727,7 +653,6 @@ export class FieldsService {
       );
     }
   }
-
   async addOptionsInFieldParams(fieldId: string, newParams: any) {
     try {
       const existingField = await this.fieldsRepository.findOne({
