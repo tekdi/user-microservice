@@ -146,7 +146,7 @@ export class LearnerSyncService {
 
     if (this.config.syncElpPathway) {
       for (const pathway of pathways) {
-        const keys = pathwayKeys(userId, pathway.pathwayKey);
+        const keys = pathwayKeys(userId, pathway.pathwayId);
         try {
           await this.records.upsertCustomObject({
             leafType: DevRevLeafType.ELP_PATHWAY,
@@ -157,7 +157,7 @@ export class LearnerSyncService {
               learner,
               pathway,
               { revUserId },
-              warn(`elp_pathway ${pathway.pathwayKey}`)
+              warn(`elp_pathway ${pathway.pathwayId}`)
             ),
             userId,
           });
