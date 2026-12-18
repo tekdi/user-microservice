@@ -20,6 +20,16 @@ export interface LearnerSnapshot {
   pathways: PathwaySource[];
 }
 
+/** Who a backfill queues: a cohort's members, a list of users, or both. */
+export interface BackfillFilter {
+  cohortId?: string;
+  /** CohortMembers.status values; only with cohortId. */
+  statuses?: string[];
+  /** Users.auto_tags: a user with any of these tags matches. */
+  autoTags?: string[];
+  userIds?: string[];
+}
+
 /**
  * Reads everything one learner's DevRev records are built from, in a few
  * plain SQL queries (same style as PostgresUserService.getRoleCodes).
@@ -152,17 +162,53 @@ export class LearnerSourceLoader {
       : null;
   }
 
-  /** Learners with a membership in this cohort, for backfill and re-sync. */
-  /** Members of a cohort, optionally only those with one of `statuses`. */
-  async userIdsInCohort(
-    cohortId: string,
-    statuses?: string[]
-  ): Promise<string[]> {
-    const filtered = !!statuses?.length;
+  /** Learners with a membership in this cohort, for re-sync. */
+  async userIdsInCohort(cohortId: string): Promise<string[]> {
     const rows = await this.dataSource.query(
-      `SELECT DISTINCT "userId" FROM public."CohortMembers" WHERE "cohortId" = $1` +
-        (filtered ? ` AND "status"::text = ANY($2::text[])` : ""),
-      filtered ? [cohortId, statuses] : [cohortId]
+      `SELECT DISTINCT "userId" FROM public."CohortMembers" WHERE "cohortId" = $1`,
+      [cohortId]
+    );
+    return (rows as any[]).map((r) => r.userId);
+  }
+
+  /**
+   * Learners for a backfill. With cohortId: members of that cohort, narrowed
+   * by member status, by Users.auto_tags (any of the tags) and by userIds.
+   * Without it: those of userIds that exist, narrowed by auto_tags.
+   */
+  async userIdsForBackfill(filter: BackfillFilter): Promise<string[]> {
+    // Never every user (or everyone with a tag): a cohort or a list is required.
+    if (!filter.cohortId && !filter.userIds?.length) return [];
+
+    const params: unknown[] = [];
+    const param = (value: unknown) => `$${params.push(value)}`;
+    const conditions: string[] = [];
+    let from: string;
+
+    if (filter.cohortId) {
+      from = `public."CohortMembers" CM
+        JOIN public."Users" U ON U."userId" = CM."userId"`;
+      conditions.push(`CM."cohortId" = ${param(filter.cohortId)}`);
+      if (filter.statuses?.length) {
+        conditions.push(
+          `CM."status"::text = ANY(${param(filter.statuses)}::text[])`
+        );
+      }
+    } else {
+      from = `public."Users" U`;
+    }
+    if (filter.userIds?.length) {
+      conditions.push(`U."userId" = ANY(${param(filter.userIds)}::uuid[])`);
+    }
+    if (filter.autoTags?.length) {
+      conditions.push(`U."auto_tags" && ${param(filter.autoTags)}::text[]`);
+    }
+
+    const rows = await this.dataSource.query(
+      `SELECT DISTINCT U."userId" FROM ${from} WHERE ${conditions.join(
+        " AND "
+      )}`,
+      params
     );
     return (rows as any[]).map((r) => r.userId);
   }

@@ -152,7 +152,7 @@ no longer used.
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /resync` with `{ "userId" }` or `{ "cohortId" }` | Re-send a learner, or a cohort record and all its learners, in full, ignoring the "unchanged" check. Use after fixing a schema or data problem |
-| `POST /backfill` with `{ "cohortId", "status"?, "dryRun"? }` | Queue the cohort record and every learner in it, or with `status` (e.g. `["shortlisted"]`, any `CohortMembers.status` values) only members with those statuses. Each queued learner still syncs in full: Rev User, all enrollments and pathways. Payload hashes are kept, so a repeat only sends what changed. `dryRun: true` only counts. Run cohort by cohort, oldest first |
+| `POST /backfill` with `{ "cohortId"?, "userIds"?, "autoTags"?, "status"?, "dryRun"? }` | Queue learners, keeping payload hashes, so a repeat only sends what changed. At least one of `cohortId` and `userIds` is needed. **With `cohortId`:** the cohort record plus its members, narrowed by `status` (any `CohortMembers.status` values, e.g. `["shortlisted"]`), `autoTags` (users with any of these `Users.auto_tags`, e.g. `["completed_alumni"]`) and `userIds`. **Without it:** the listed users (up to 1,000), narrowed by `autoTags`; no cohort record is queued, and `status` is refused. `autoTags` alone is refused, so a call never selects every user. Each queued learner still syncs in full: Rev User, all enrollments and pathways. `dryRun: true` only counts. Run cohort by cohort, oldest first |
 | `GET /status?cohortId=` | Counts by record type and status, queue counts, the latest 50 `FAILED` or `REJECTED` records |
 | `POST /cron/retry-failed` | Re-queue cohorts and learners with a `FAILED` record. The external scheduler must send a JWT, e.g. every 15 minutes |
 

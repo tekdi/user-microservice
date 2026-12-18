@@ -13,11 +13,14 @@ import {
 import { ApiBasicAuth, ApiTags } from "@nestjs/swagger";
 import { InjectRepository } from "@nestjs/typeorm";
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
   IsIn,
+  IsNotEmpty,
   IsOptional,
+  IsString,
   IsUUID,
 } from "class-validator";
 import { Response } from "express";
@@ -40,9 +43,34 @@ export class DevRevResyncDto {
   cohortId?: string;
 }
 
+/** Most userIds one backfill call takes (the JSON body limit is 100 KB). */
+export const BACKFILL_MAX_USER_IDS = 1000;
+
+/**
+ * Who to backfill: a cohort's members (optionally narrowed by status,
+ * autoTags and userIds), or a list of userIds (optionally narrowed by
+ * autoTags). At least one of cohortId and userIds is required.
+ */
 export class DevRevBackfillDto {
+  @IsOptional()
   @IsUUID()
-  cohortId: string;
+  cohortId?: string;
+
+  /** Only these users. Without cohortId, their own records are synced. */
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(BACKFILL_MAX_USER_IDS)
+  @IsUUID("all", { each: true })
+  userIds?: string[];
+
+  /** Only users with any of these Users.auto_tags, e.g. ["completed_alumni"]. */
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  autoTags?: string[];
 
   /** Count the learners that would be queued, and queue nothing. */
   @IsOptional()
@@ -51,7 +79,7 @@ export class DevRevBackfillDto {
 
   /**
    * Only members with one of these CohortMembers statuses, e.g.
-   * ["shortlisted"]. Left out: every member of the cohort.
+   * ["shortlisted"]. Left out: every member of the cohort. Needs cohortId.
    */
   @IsOptional()
   @IsArray()
@@ -124,24 +152,43 @@ export class DevRevSyncController {
   }
 
   /**
-   * Queue every learner in a cohort. Unlike resync, payload hashes are kept,
-   * so a repeated backfill only sends records that changed. dryRun counts the
-   * learners without queueing. status limits it to members with those
-   * CohortMembers statuses. Run cohort by cohort, oldest first.
+   * Queue learners: a cohort's members, or a list of users, narrowed by
+   * member status (with cohortId) and auto tags. Unlike resync, payload
+   * hashes are kept, so a repeated backfill only sends records that changed.
+   * dryRun counts the learners without queueing. The cohort's own record is
+   * queued only when cohortId is given. Run cohort by cohort, oldest first.
    */
   @Post("backfill")
   @UseGuards(JwtAuthGuard)
   @ApiBasicAuth("access-token")
   async backfill(@Body() body: DevRevBackfillDto, @Res() res: Response) {
     if (!this.queue.isRunning) return this.disabled(res, API.BACKFILL);
-    const userIds = await this.loader.userIdsInCohort(
-      body.cohortId,
-      body.status
-    );
-    if (!body.dryRun) await this.queue.enqueueCohorts([body.cohortId]);
-    const queued = body.dryRun
-      ? 0
-      : await this.queue.enqueueLearners(userIds);
+    const problem =
+      !body.cohortId && !body.userIds?.length
+        ? "cohortId or userIds is required"
+        : !body.cohortId && body.status?.length
+        ? "status filters cohort members, so it needs cohortId"
+        : null;
+    if (problem) {
+      return APIResponse.error(
+        res,
+        API.BACKFILL,
+        "BAD_REQUEST",
+        problem,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const userIds = await this.loader.userIdsForBackfill({
+      cohortId: body.cohortId,
+      statuses: body.status,
+      autoTags: body.autoTags,
+      userIds: body.userIds,
+    });
+    if (!body.dryRun && body.cohortId) {
+      await this.queue.enqueueCohorts([body.cohortId]);
+    }
+    const queued = body.dryRun ? 0 : await this.queue.enqueueLearners(userIds);
     return APIResponse.success(
       res,
       API.BACKFILL,
@@ -150,6 +197,8 @@ export class DevRevSyncController {
         queued,
         dryRun: !!body.dryRun,
         ...(body.status?.length ? { status: body.status } : {}),
+        ...(body.autoTags?.length ? { autoTags: body.autoTags } : {}),
+        ...(body.userIds?.length ? { userIdsGiven: body.userIds.length } : {}),
       },
       HttpStatus.OK,
       body.dryRun
