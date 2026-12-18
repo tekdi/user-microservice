@@ -1,5 +1,7 @@
 import {
+  BadGatewayException,
   BadRequestException,
+  ServiceUnavailableException,
   HttpStatus,
   Injectable,
   NotFoundException,
@@ -18,6 +20,7 @@ import { User } from "src/user/entities/user-entity";
 import { LoggerUtil } from "src/common/logger/LoggerUtil";
 import { PasswordEncryptionService } from "src/common/services/password-encryption.service";
 import { CaptchaService } from "src/common/services/captcha.service";
+import { SessionRevocationService } from "src/cache/session-revocation.service";
 
 type LoginResponse = {
   access_token: string;
@@ -32,6 +35,7 @@ export class AuthService {
     private readonly keycloakService: KeycloakService,
     private readonly passwordEncryptionService: PasswordEncryptionService,
     private readonly captchaService: CaptchaService,
+    private readonly sessionRevocationService: SessionRevocationService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>
   ) { }
@@ -167,8 +171,53 @@ export class AuthService {
     );
   }
 
-  async logout(refreshToken: string, response: Response) {
+  async logout(
+    refreshToken: string,
+    user: { sid?: string; userId?: string; exp?: number },
+    response: Response
+  ) {
     const apiId = APIID.LOGOUT;
+
+    const sid = user?.sid;
+    if (!sid) {
+      throw new BadRequestException("Session id missing in access token");
+    }
+
+    // The refresh token must belong to the same session/user as the access
+    // token, so one user cannot terminate another user's session. The token
+    // itself is validated by Keycloak; we only compare identifying claims.
+    let refreshClaims: any;
+    try {
+      refreshClaims = jwt_decode(refreshToken);
+    } catch {
+      throw new BadRequestException("Invalid refresh token");
+    }
+    const refreshSid = refreshClaims?.sid || refreshClaims?.session_state;
+    if (refreshSid !== sid || refreshClaims?.sub !== user.userId) {
+      throw new UnauthorizedException();
+    }
+
+    // 1. Block the session locally first so the old access token is rejected
+    //    immediately. If Redis is unavailable we cannot guarantee that, so
+    //    fail without reporting a successful logout.
+    try {
+      await this.sessionRevocationService.revoke(
+        sid,
+        this.sessionRevocationService.computeTtlSeconds(user.exp)
+      );
+    } catch (error) {
+      LoggerUtil.error(
+        "Failed to store revoked session",
+        error?.message,
+        apiId
+      );
+      throw new ServiceUnavailableException(
+        "Unable to complete logout, please try again"
+      );
+    }
+
+    // 2. Terminate the Keycloak session. The local block stays in place even
+    //    if this fails; the call is idempotent so the client can retry.
     try {
       const logout = await this.keycloakService.logout(refreshToken);
       return APIResponse.success(
@@ -179,18 +228,27 @@ export class AuthService {
         "Logged Out Successfully."
       );
     } catch (error) {
-      if (error.response && error.response.status === 400) {
-        throw new UnauthorizedException();
-      } else {
-        const errorMessage = error?.message || "Something went wrong";
-        return APIResponse.error(
+      const status = error?.response?.status;
+      const kcError = error?.response?.data?.error;
+      if (status === 400 && kcError === "invalid_grant") {
+        // Keycloak session already ended/expired: logout goal is met.
+        return APIResponse.success(
           response,
           apiId,
-          "Internal Server Error",
-          `Error : ${errorMessage}`,
-          HttpStatus.INTERNAL_SERVER_ERROR
+          {},
+          HttpStatus.OK,
+          "Logged Out Successfully."
         );
       }
+      // Never include the refresh token, client secret or Keycloak payload.
+      LoggerUtil.error(
+        "Keycloak logout failed",
+        `status=${status ?? "n/a"} error=${kcError ?? error?.code ?? "unknown"}`,
+        apiId
+      );
+      throw new BadGatewayException(
+        "Logout could not be completed with the identity provider, please retry"
+      );
     }
   }
 }
