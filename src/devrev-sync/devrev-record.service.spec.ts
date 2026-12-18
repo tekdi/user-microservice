@@ -68,7 +68,10 @@ const enrollment = (
   uniqueKey: `ALPE:${USER_ID}:${COHORT_ID}`,
   externalId: `${USER_ID}:${COHORT_ID}`,
   title: `${USER_ID} · ALP-2026-C2`,
-  fields: { application_status: "Pending", lifecycle_stage: "Applied" },
+  fields: {
+    application_status: "Submitted",
+    lifecycle_stage: "Application Submitted",
+  },
   userId: USER_ID,
   cohortId: COHORT_ID,
   ...overrides,
@@ -103,8 +106,8 @@ describe("DevRevRecordService", () => {
         title: `${USER_ID} · ALP-2026-C2`,
         custom_schema_spec: { tenant_fragment: true },
         custom_fields: {
-          tnt__application_status: "Pending",
-          tnt__lifecycle_stage: "Applied",
+          tnt__application_status: "Submitted",
+          tnt__lifecycle_stage: "Application Submitted",
         },
       });
       expect(result.devrevId).toBe("don:enr/1");
@@ -229,7 +232,7 @@ describe("DevRevRecordService", () => {
           },
           guarded: {
             field: "lifecycle_stage",
-            replaces: ["Application Started", "Applied"],
+            replaces: ["Application Started", "Application Submitted", "Applied"],
           },
         });
 
@@ -245,7 +248,9 @@ describe("DevRevRecordService", () => {
       });
 
       it.each([
+        ["Application Submitted", true],
         ["Applied", true],
+        ["Dropout", false],
         ["Application Started", true],
         ["In Progress", false],
         ["Passed", false],

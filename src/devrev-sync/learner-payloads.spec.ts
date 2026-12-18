@@ -71,11 +71,11 @@ describe("learner payloads", () => {
   describe("enrollment status (D5)", () => {
     it.each([
       ["applied", "Started", "Application Started", false],
-      ["submitted", "Pending", "Applied", false],
+      ["submitted", "Submitted", "Application Submitted", false],
       ["shortlisted", "Shortlisted", "Shortlisted", true],
       ["active", "Shortlisted", "Shortlisted", true],
       ["rejected", "Rejected", "Rejected", false],
-      ["dropout", "Shortlisted", "Withdrawn", false],
+      ["dropout", "Dropout", "Dropout", false],
     ])("%s -> %s / %s", (status, application, stage, guarded) => {
       expect(enrollmentStatusFields(status)).toEqual({
         application_status: application,
@@ -102,7 +102,11 @@ describe("learner payloads", () => {
     });
 
     it("lets Shortlisted replace only the pre-shortlist stages", () => {
-      expect(SHORTLIST_REPLACES).toEqual(["Application Started", "Applied"]);
+      expect(SHORTLIST_REPLACES).toEqual([
+        "Application Started",
+        "Application Submitted",
+        "Applied",
+      ]);
     });
   });
 
@@ -288,8 +292,8 @@ describe("learner payloads", () => {
         external_id: `${USER_ID}:${COHORT_ID}`,
         aspire_user_id: USER_ID,
         application_date: "2026-02-10",
-        application_status: "Pending",
-        lifecycle_stage: "Applied",
+        application_status: "Submitted",
+        lifecycle_stage: "Application Submitted",
       });
     });
 

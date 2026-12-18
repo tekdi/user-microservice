@@ -107,7 +107,7 @@ describe("LearnerSyncService", () => {
       cohortId: "c2",
       guarded: {
         field: "lifecycle_stage",
-        replaces: ["Application Started", "Applied"],
+        replaces: ["Application Started", "Application Submitted", "Applied"],
       },
     });
     expect(shortlisted.fields).toMatchObject({
@@ -120,7 +120,10 @@ describe("LearnerSyncService", () => {
     expect(shortlisted.fields).not.toHaveProperty("learner_profile");
     expect(shortlisted.fields).not.toHaveProperty("is_enrolled");
     expect(dropout.guarded).toBeUndefined();
-    expect(dropout.fields).toMatchObject({ lifecycle_stage: "Withdrawn" });
+    expect(dropout.fields).toMatchObject({
+      application_status: "Dropout",
+      lifecycle_stage: "Dropout",
+    });
   });
 
   it("writes no learner_profile and creates no links", async () => {
