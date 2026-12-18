@@ -63,10 +63,10 @@ There are no links: the `rev_user` and `aspire_cohort` reference fields replace 
 | `CohortMembers.status` | `application_status` | `lifecycle_stage` |
 | --- | --- | --- |
 | `applied` (started, not submitted) | Started | Application Started |
-| `submitted` | Pending | Applied |
-| `shortlisted`, `active` | Shortlisted | Shortlisted, but only on create or over Application Started / Applied (read from DevRev first). Otherwise left out, because the LMS moves the stage on |
+| `submitted` | Submitted | Application Submitted |
+| `shortlisted`, `active` | Shortlisted | Shortlisted, but only on create or over Application Started or Application Submitted (or the old Applied) (read from DevRev first). Otherwise left out, because the LMS moves the stage on |
 | `rejected` | Rejected | Rejected |
-| `dropout` | Shortlisted | Withdrawn |
+| `dropout` | Dropout | Dropout |
 | anything else (`inactive`, `archived`, …) | left out, warning logged | left out |
 
 | `Cohort.status` | `aspire_cohort.status` |
