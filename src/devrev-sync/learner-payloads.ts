@@ -92,9 +92,14 @@ export function pathwayStatus(status: string): string | undefined {
   }
 }
 
-/** lifecycle_stage values a "Shortlisted" from this service may replace (D5). */
+/**
+ * lifecycle_stage values a "Shortlisted" from this service may replace (D5).
+ * "Applied" was renamed "Application Submitted"; it stays here so records
+ * written before the rename can still move on to Shortlisted.
+ */
 export const SHORTLIST_REPLACES: readonly string[] = [
   "Application Started",
+  "Application Submitted",
   "Applied",
 ];
 
@@ -128,8 +133,8 @@ export function enrollmentStatusFields(
       };
     case "submitted":
       return {
-        application_status: "Pending",
-        lifecycle_stage: "Applied",
+        application_status: "Submitted",
+        lifecycle_stage: "Application Submitted",
         guardLifecycle: false,
       };
     case "shortlisted":
@@ -148,8 +153,8 @@ export function enrollmentStatusFields(
     case "dropout":
       // withdrawal_date is not sent: CohortMembers keeps no status history.
       return {
-        application_status: "Shortlisted",
-        lifecycle_stage: "Withdrawn",
+        application_status: "Dropout",
+        lifecycle_stage: "Dropout",
         guardLifecycle: false,
       };
     default:
