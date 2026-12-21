@@ -35,6 +35,8 @@ export interface LearnerSource {
   currentCountry: string | null;
   createdAt: Date | string | null;
   temporaryPassword: boolean | null;
+  /** Users.auto_tags, e.g. completed_alumni. */
+  autoTags: string[] | null;
   /** Country name resolved from the latest membership's user_cohort_country_id. */
   applicationCountry: string | null;
   /** revu field name -> raw FieldValues.value (DEVREV_PROFILE_FIELD_MAP). */
@@ -48,6 +50,11 @@ export interface EnrollmentSource {
   cohortName: string;
   /** CohortMembers.status */
   status: string;
+  /**
+   * CohortMembers.cohortCoursesCompleted: set when a certificate for this
+   * cohort's course added the completed_alumni tag.
+   */
+  coursesCompleted: boolean | null;
   createdAt: Date | string | null;
 }
 
@@ -311,6 +318,7 @@ export function buildRevUserProfile(
     registration_date: toDate(src.createdAt),
     is_activated:
       src.temporaryPassword === null ? undefined : !src.temporaryPassword,
+    auto_tags: autoTags(src.autoTags),
   };
 
   for (const [name, raw] of Object.entries(src.customFields ?? {})) {
@@ -326,6 +334,19 @@ export function buildRevUserProfile(
     fields[name] = value;
   }
   return fields;
+}
+
+/** Users.auto_tags trimmed, de-duplicated and sorted, so order never counts as a change. */
+function autoTags(tags: string[] | null | undefined): string[] | undefined {
+  const clean = [
+    ...new Set(
+      (Array.isArray(tags) ? tags : [])
+        .filter((t): t is string => typeof t === "string")
+        .map((t) => t.trim())
+        .filter(Boolean)
+    ),
+  ].sort();
+  return clean.length > 0 ? clean : undefined;
 }
 
 /**
@@ -352,7 +373,8 @@ export interface ParentRefs {
 }
 
 /**
- * The alp_enrollment fields this service owns. Not sent: is_enrolled (needs
+ * The alp_enrollment fields this service owns, including
+ * cohort_courses_completed (set by the certificate flow). Not sent: is_enrolled (needs
  * orientation progress, owned by the LMS), withdrawal_date (no record of when
  * the status changed), and every progress, completion and assessment field.
  */
@@ -374,6 +396,7 @@ export function buildAlpEnrollment(
     application_date: toDate(enrollment.createdAt),
     application_status: status.application_status,
     lifecycle_stage: status.lifecycle_stage,
+    cohort_courses_completed: enrollment.coursesCompleted === true,
   };
 }
 
@@ -385,7 +408,8 @@ export function buildElpPathway(
   onUnknown: OnUnknown = ignore
 ): FieldMap {
   const status = pathwayStatus(pathway.status);
-  if (status === undefined && pathway.status) onUnknown("status", pathway.status);
+  if (status === undefined && pathway.status)
+    onUnknown("status", pathway.status);
   return {
     rev_user: refs.revUserId,
     external_id: pathwayKeys(src.userId, pathway.pathwayId).externalId,

@@ -30,6 +30,7 @@ function snapshot(overrides: Partial<LearnerSnapshot> = {}): LearnerSnapshot {
       currentCountry: "Kenya",
       createdAt: new Date("2026-01-02T08:30:00Z"),
       temporaryPassword: false,
+      autoTags: ["completed_alumni"],
       applicationCountry: "Nigeria",
       customFields: {},
     },
@@ -38,12 +39,14 @@ function snapshot(overrides: Partial<LearnerSnapshot> = {}): LearnerSnapshot {
         cohortId: "c2",
         cohortName: "ALP-2026-C4",
         status: "shortlisted",
+        coursesCompleted: true,
         createdAt: null,
       },
       {
         cohortId: "c1",
         cohortName: "ALP-2026-C1",
         status: "dropout",
+        coursesCompleted: false,
         createdAt: null,
       },
     ],
@@ -232,7 +235,7 @@ describe("LearnerSyncService", () => {
     loader.load.mockResolvedValue(
       snapshot({
         enrollments: [
-          { cohortId: "c3", cohortName: "x", status: "archived", createdAt: null },
+          { cohortId: "c3", cohortName: "x", status: "archived", coursesCompleted: false, createdAt: null },
         ],
       })
     );

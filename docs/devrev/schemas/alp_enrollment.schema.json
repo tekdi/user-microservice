@@ -225,6 +225,16 @@
       "description": "Date the learner completed all required courses. Empty if not complete."
     },
     {
+      "name": "cohort_courses_completed",
+      "field_type": "bool",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Cohort Courses Completed (Certificate)",
+        "group_name": "Completion"
+      },
+      "description": "True once a certificate was issued for this cohort's courses (the certificate flow that adds the completed_alumni tag). From the User Service (CohortMembers.cohortCoursesCompleted). Use with is_latest_attempt to count completed alumni per cohort."
+    },
+    {
       "name": "withdrawal_date",
       "field_type": "date",
       "ui": {
