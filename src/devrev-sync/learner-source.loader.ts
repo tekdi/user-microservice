@@ -46,7 +46,8 @@ export class LearnerSourceLoader {
     const [user] = await this.dataSource.query(
       // dob is a DATE: read as text so pg doesn't turn it into a local-midnight Date
       `SELECT "userId", "firstName", "middleName", "lastName", "gender",
-              "dob"::text AS "dob", "currentCountry", "createdAt", "temporaryPassword"
+              "dob"::text AS "dob", "currentCountry", "createdAt", "temporaryPassword",
+              "auto_tags" AS "autoTags"
          FROM public."Users"
         WHERE "userId" = $1`,
       [userId]
@@ -65,6 +66,7 @@ export class LearnerSourceLoader {
       ),
       this.dataSource.query(
         `SELECT CM."cohortMembershipId", CM."cohortId", CM."status", CM."createdAt",
+                CM."cohortCoursesCompleted" AS "coursesCompleted",
                 CM."updatedAt", CM.user_cohort_country_id AS "countryId",
                 C."name" AS "cohortName", C."parentId" AS "parentId"
            FROM public."CohortMembers" CM
@@ -118,6 +120,7 @@ export class LearnerSourceLoader {
         currentCountry: user.currentCountry,
         createdAt: user.createdAt,
         temporaryPassword: user.temporaryPassword,
+        autoTags: user.autoTags ?? null,
         applicationCountry,
         customFields,
       },
@@ -125,6 +128,7 @@ export class LearnerSourceLoader {
         cohortId: m.cohortId,
         cohortName: m.cohortName,
         status: m.status,
+        coursesCompleted: m.coursesCompleted ?? null,
         createdAt: m.createdAt,
       })),
       pathways: (pathways as any[]).map((p) => ({

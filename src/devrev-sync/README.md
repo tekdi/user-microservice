@@ -28,9 +28,9 @@ re-read the database when they run.
 
 | Record | Key ([devrev-keys.ts](devrev-keys.ts), the one key builder) | Fields sent |
 | --- | --- | --- |
-| Rev User (the learner) | `external_ref` = userId | `display_name` = userId, plus the `revu` profile fields: `aspire_user_id`, `full_name`, `gender`, `application_country`, `current_country`, `registration_date`, `is_activated`, and from the application form `university`, `study_major`, `education_level`, `first_generation`, `limited_income`. **No email, no date of birth, no rev_org** |
+| Rev User (the learner) | `external_ref` = userId | `display_name` = userId, plus the `revu` profile fields: `aspire_user_id`, `full_name`, `gender`, `application_country`, `current_country`, `registration_date`, `is_activated`, `auto_tags` (from `Users.auto_tags`, sorted; left out when empty), and from the application form `university`, `study_major`, `education_level`, `first_generation`, `limited_income`. **No email, no date of birth, no rev_org** |
 | `aspire_cohort` | `COHT:{cohortId}`, `external_id` = `cohort_id` = cohortId | `cohort_name`, `program` = `ALP`, `status`, `start_date`, `end_date`, `source_created_at`, `source_updated_at` |
-| `alp_enrollment` | `ALPE:{userId}:{cohortId}` | `rev_user`, `aspire_cohort`, `external_id`, `aspire_user_id`, `application_date`, `application_status`, `lifecycle_stage` |
+| `alp_enrollment` | `ALPE:{userId}:{cohortId}` | `rev_user`, `aspire_cohort`, `external_id`, `aspire_user_id`, `application_date`, `application_status`, `lifecycle_stage`, `cohort_courses_completed` (from `CohortMembers.cohortCoursesCompleted`, always sent) |
 | `elp_pathway` | `ELPP:{userId}:{pathways.id}` | `rev_user`, `external_id`, `aspire_user_id`, `pathway_id` (= `pathways.id`), `pathway_code` (= `pathways.key`, display only), `pathway_name`, `activated_at`, `status`, `is_current` |
 
 Keys use IDs, never names, so a renamed cohort keeps its records. The LMS and

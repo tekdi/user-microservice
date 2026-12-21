@@ -114,6 +114,7 @@ const learner = {
   currentCountry: "Kenya",
   createdAt: new Date("2026-01-02T08:30:00Z"),
   temporaryPassword: false,
+  autoTags: ["completed_alumni", "all_alumni"],
   applicationCountry: "Nigeria",
   customFields: {
     university: "University of Lagos",
@@ -146,7 +147,7 @@ describe("DevRev schema conformance", () => {
 
   it("revu: the Rev User profile fields", () => {
     const payload = buildRevUserProfile(learner);
-    expect(Object.keys(payload)).toHaveLength(12);
+    expect(Object.keys(payload)).toHaveLength(13);
     expect(violations(payload, revu)).toEqual([]);
   });
 
@@ -175,6 +176,7 @@ describe("DevRev schema conformance", () => {
           cohortId: COHORT_ID,
           cohortName: "ALP-2026-C2",
           status,
+          coursesCompleted: true,
           createdAt: new Date("2026-02-10T10:00:00Z"),
         },
         { revUserId: REV_USER, cohortId: COHORT }
