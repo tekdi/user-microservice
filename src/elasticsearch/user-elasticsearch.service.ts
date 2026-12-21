@@ -873,6 +873,22 @@ export class UserElasticsearchService implements OnModuleInit {
               return;
             }
 
+            // Handle exclude_auto_tags filtering (NOT IN): keep users that have
+            // none of the given tags, including users with no auto_tags at all.
+            if (field === 'exclude_auto_tags') {
+              const tags = (Array.isArray(value) ? value : [value])
+                .map((t) => String(t).trim())
+                .filter((t) => t.length > 0);
+              if (tags.length > 0) {
+                searchQuery.bool.filter.push({
+                  bool: {
+                    must_not: [{ terms: { 'profile.auto_tags': tags } }],
+                  },
+                });
+              }
+              return;
+            }
+
             // Handle custom fields filtering
             if (field.startsWith('customFields.')) {
               const customFieldName = field.replace('customFields.', '');
