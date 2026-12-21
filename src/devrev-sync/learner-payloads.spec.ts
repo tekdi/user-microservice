@@ -37,6 +37,7 @@ function learner(overrides: Partial<LearnerSource> = {}): LearnerSource {
     currentCountry: "Kenya",
     createdAt: new Date("2026-01-02T08:30:00Z"),
     temporaryPassword: false,
+    autoTags: null,
     applicationCountry: "Nigeria",
     customFields: {},
     ...overrides,
@@ -50,6 +51,7 @@ function enrollment(
     cohortId: COHORT_ID,
     cohortName: "ALP-2026-C2",
     status: "submitted",
+    coursesCompleted: false,
     createdAt: new Date("2026-02-10T10:00:00Z"),
     ...overrides,
   };
@@ -192,6 +194,21 @@ describe("learner payloads", () => {
       });
     });
 
+    it("sends auto_tags trimmed, de-duplicated and sorted, and leaves out an empty list", () => {
+      expect(
+        buildRevUserProfile(
+          learner({
+            autoTags: ["completed_alumni", " all_alumni ", "completed_alumni", ""],
+          })
+        ).auto_tags
+      ).toEqual(["all_alumni", "completed_alumni"]);
+      for (const autoTags of [null, [], [" "]]) {
+        expect(
+          toCustomFields(buildRevUserProfile(learner({ autoTags })))
+        ).not.toHaveProperty("tnt__auto_tags");
+      }
+    });
+
     it("never sends email, date_of_birth, rev_user_id, activation_date or the summary fields", () => {
       const fields = buildRevUserProfile(learner());
       for (const field of [
@@ -294,7 +311,19 @@ describe("learner payloads", () => {
         application_date: "2026-02-10",
         application_status: "Submitted",
         lifecycle_stage: "Application Submitted",
+        cohort_courses_completed: false,
       });
+    });
+
+    it("sends cohort_courses_completed from CohortMembers.cohortCoursesCompleted", () => {
+      expect(
+        buildAlpEnrollment(learner(), enrollment({ coursesCompleted: true }), REFS)
+          .cohort_courses_completed
+      ).toBe(true);
+      expect(
+        buildAlpEnrollment(learner(), enrollment({ coursesCompleted: null }), REFS)
+          .cohort_courses_completed
+      ).toBe(false);
     });
 
     it("keys on the cohort ID, not its name", () => {

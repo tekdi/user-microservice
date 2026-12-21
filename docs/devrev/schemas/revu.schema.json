@@ -143,6 +143,17 @@
       "is_filterable": true
     },
     {
+      "name": "auto_tags",
+      "field_type": "array",
+      "base_type": "tokens",
+      "is_filterable": true,
+      "ui": {
+        "display_name": "Auto Tags",
+        "group_name": "Engage Account"
+      },
+      "description": "Tags the platform has added to the learner, e.g. completed_alumni (a certificate was issued for an ALP cohort's courses) or all_alumni. From the User Service (Users.auto_tags). Tags are only ever added, never removed."
+    },
+    {
       "name": "latest_alp_cohort",
       "field_type": "tokens",
       "is_filterable": true,
