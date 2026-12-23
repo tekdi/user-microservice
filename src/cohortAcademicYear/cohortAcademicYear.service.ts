@@ -129,7 +129,7 @@ export class CohortAcademicYearService {
     tenantId: string
   ): Promise<CohortAcademicYear[]> {
     const query = `
-      SELECT cay.*
+      SELECT DISTINCT cay."cohortId"
       FROM public."CohortAcademicYear" cay
       INNER JOIN public."AcademicYears" ay
         ON cay."academicYearId" = ay."id"
