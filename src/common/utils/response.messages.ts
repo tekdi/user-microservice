@@ -204,6 +204,14 @@ export const API_RESPONSES = {
   USERNAME_REQUIRED: "Username Required",
   INVALID_REASON: "Invalid Reason",
   MOBILE_REQUIRED: "MObile Required",
+  SIGNUP_TOKEN_REQUIRED:
+    "Mobile number verification is required. Verify the OTP before registering.",
+  SIGNUP_TOKEN_EXPIRED:
+    "Mobile number verification has expired. Verify the OTP again.",
+  SIGNUP_TOKEN_INVALID:
+    "Mobile number verification is invalid. Verify the OTP again.",
+  SIGNUP_TOKEN_MOBILE_MISMATCH:
+    "The mobile number does not match the verified number.",
   INVALID_HASH_FORMAT: "Invalid hash format",
   NOTIFICATION_ERROR:
     "Notification not send due to getting from notification API",
