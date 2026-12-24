@@ -190,11 +190,12 @@ User-tenant mapping events (`USER_TENANT_MAPPING`, `USER_TENANT_STATUS_UPDATE`) 
 
 **Route**: `POST /user/v1/create`
 
-**Authentication**: `JwtAuthGuard` is not applied (commented out). Authorization is enforced inside the service by role: an access token is **required when any requested role is not `learner`** (see Business Logic step 5). Learner self-registration needs no token.
+**Authentication**: `JwtAuthGuard` is not applied (commented out). Authorization is enforced inside the service by role: an access token is **required when any requested role is not `learner`** (see Business Logic step 5). Learner self-registration needs no access token; when `SIGNUP_OTP_REQUIRED=true` it must instead send the `x-signup-token` from `/verify-otp`, bound to the same mobile.
 
 **Headers**:
 - `academicyearid` (optional) - Academic Year ID. Required whenever any mapping carries `cohortIds`
 - `authorization` (optional for learner, required for non-learner roles) - `Bearer <access token>`
+- `x-signup-token` (learner self-registration, required when `SIGNUP_OTP_REQUIRED=true`) - `signupToken` returned by `POST /verify-otp` with reason `signup`; its mobile must equal the body's `mobile`. Not needed when a valid access token of a caller with an active non-learner role is sent
 
 **Request Body** (`UserCreateDto`):
 ```typescript
@@ -739,7 +740,7 @@ Example: `{"filters":{"search":" ram "},"limit":10,"offset":0,"sort":["username"
 ```
 
 **Response**:
-- **Success (200)**: OTP verified successfully. `result` is `{ success: true }`; for `reason = "forgot"` it also contains `token`, a password-reset JWT usable with `POST /forgot-password`
+- **Success (200)**: OTP verified successfully. `result` is `{ success: true }`; for `reason = "forgot"` it also contains `token`, a password-reset JWT usable with `POST /forgot-password`; for `reason = "signup"` it also contains `signupToken`, proof that this mobile was verified, to send to `POST /create` in the `x-signup-token` header (valid for `SIGNUP_TOKEN_EXPIRES_IN`, default `30m`)
 - **Error (400)**: Invalid hash format, expired or invalid OTP, missing mobile/username, invalid reason
 - **Error (404)**: `forgot` flow and username not found
 - **Error (500)**: Internal Server Error
@@ -754,6 +755,7 @@ Example: `{"filters":{"search":" ram "},"limit":10,"offset":0,"sort":["username"
    - Reject if `Date.now()` is past `expires`
    - Recompute the HMAC over `<identifier>.<otp>.<reason>.<expires>` with `SMS_KEY` and compare with the supplied hash
    - For `forgot`, also look up the user by `username` and mint the reset token
+   - For `signup`, mint `signupToken` (HS256, signed with a key derived from `RBAC_JWT_SECRET`, holding the verified `+91` mobile and purpose `learner-signup`)
 4. Return formatted response
 
 **Edge Cases**:
@@ -1072,6 +1074,9 @@ Example: `{"firstName":"Ravi","lastName":"Kumar"}` with `ravikumar10`..`ravikuma
 
 ### Issue: OTP not received
 **Solution**: Check SMS service configuration, mobile number format, and notification service availability. Verify `SMS_KEY` and `MSG91_TEMPLATE_KEY` are configured.
+
+### Issue: Learner self-registration returns 401 "Mobile number verification ..."
+**Solution**: With `SIGNUP_OTP_REQUIRED=true`, `POST /create` for a learner without a valid access token must send the `signupToken` from `POST /verify-otp` (reason `signup`) in the `x-signup-token` header, and the body's `mobile` must be the number that was verified. The token expires after `SIGNUP_TOKEN_EXPIRES_IN` (default `30m`); verify the OTP again to get a new one. A caller with a valid `Authorization: Bearer <access token>` who holds an active non-learner role (e.g. an admin creating a learner) does not need it; a learner's own access token does not exempt it.
 
 ### Issue: Non-learner registration returns 401
 **Solution**: `POST /create` needs `Authorization: Bearer <access token>` when any requested role is not `learner`; the token must verify against `KEYCLOAK_REALM_RSA_PUBLIC_KEY`.
