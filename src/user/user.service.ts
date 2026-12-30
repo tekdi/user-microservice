@@ -974,11 +974,11 @@ export class UserService {
             break;
 
           case "fromDate":
-            queryBuilder.andWhere(`DATE(U.createdAt) >= :fromDate`, { fromDate: String(value) });
+            queryBuilder.andWhere(`DATE(U.createdAt AT TIME ZONE 'Asia/Kolkata') >= :fromDate`, { fromDate: String(value) });
             break;
 
           case "toDate":
-            queryBuilder.andWhere(`DATE(U.createdAt) <= :toDate`, { toDate: String(value) });
+            queryBuilder.andWhere(`DATE(U.createdAt AT TIME ZONE 'Asia/Kolkata') <= :toDate`, { toDate: String(value) });
             break;
 
           case "tenantId":
